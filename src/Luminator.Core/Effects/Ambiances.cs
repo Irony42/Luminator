@@ -1,0 +1,170 @@
+using System.Numerics;
+using Luminator.Core.Keyboard;
+using static Luminator.Core.Effects.Maths;
+
+namespace Luminator.Core.Effects;
+
+internal sealed class Fire : IEffect
+{
+    private static readonly (double, Vector3)[] Flames =
+        [(0, Rgb(6, 0, 0)), (0.25, Rgb(90, 6, 0)), (0.5, Rgb(225, 38, 0)), (0.75, Rgb(255, 85, 0)), (1, Rgb(255, 140, 8))];
+
+    public void Render(in FrameInput frame, Span<Vector3> colors)
+    {
+        double t = frame.Time;
+        foreach (var k in KeyLayout.Keys)
+        {
+            double up = (KeyLayout.Height - k.Y) / KeyLayout.Height;
+            double tongue = Noise(k.X * 0.55, k.Y * 0.6 + t * 2.1, t * 0.7);
+            double flicker = Noise(k.X * 1.3 + 40, k.Y * 1.1 + t * 3.6, t * 1.4);
+            double breath = 0.12 * Math.Sin(t * 0.8 + k.X * 0.3);
+            colors[k.Index] = Ramp(Flames, Clamp(1.12 - up * 1.45 + (tongue - 0.45) * 1.25 + (flicker - 0.5) * 0.45 + breath * up));
+        }
+    }
+}
+
+internal sealed class Aurora : IEffect
+{
+    private static readonly (double, Vector3)[] Veil =
+        [(0, Rgb(20, 255, 110)), (0.45, Rgb(0, 225, 165)), (0.75, Rgb(70, 90, 255)), (1, Rgb(175, 40, 235))];
+
+    public void Render(in FrameInput frame, Span<Vector3> colors)
+    {
+        double t = frame.Time;
+        foreach (var k in KeyLayout.Keys)
+        {
+            double up = (KeyLayout.Height - k.Y) / KeyLayout.Height;
+            double drift = Noise(k.X * 0.16, 3, t * 0.12) * 7;
+            double fold = 0.5 + 0.5 * Math.Sin(k.X * 0.62 + drift + t * 0.35 + up * 0.9);
+            double ray = 0.65 + 0.35 * Noise(k.X * 1.5 + t * 0.5, k.Y * 0.2, t * 0.6);
+            double light = Math.Pow(fold, 2.2) * ray * (0.55 + 0.45 * Noise(k.X * 0.2 + 9, 1, t * 0.2));
+            double hue = Clamp(up * 0.75 + (Noise(k.X * 0.25, 8, t * 0.1) - 0.35) * 0.6);
+            colors[k.Index] = Rgb(0, 5, 16) + Ramp(Veil, hue) * (float)(light * 1.25);
+        }
+    }
+}
+
+internal sealed class Rain : IEffect
+{
+    private sealed class Drop { public double X, Y, Speed, Tone; }
+
+    private readonly List<Drop> drops = [];
+    private double next, boltAt = 3, boltX = 6;
+    private long seed = 1;
+
+    public void Render(in FrameInput frame, Span<Vector3> colors)
+    {
+        double t = frame.Time;
+        next -= frame.Delta;
+        while (next <= 0)
+        {
+            drops.Add(new Drop { X = Hash(seed++) * KeyLayout.Width, Y = -0.5, Speed = 5.5 + Hash(seed++) * 4, Tone = Hash(seed++) });
+            next += 0.07;
+        }
+        foreach (var d in drops) d.Y += d.Speed * frame.Delta;
+        while (drops.Count > 0 && drops[0].Y > KeyLayout.Height + 6) drops.RemoveAt(0);
+
+        // Like real ones: often close together, sometimes a long wait. About 5 s apart.
+        if (t > boltAt + 1.2) { boltAt = t + 0.5 + Math.Min(9, -Math.Log(1 - Hash(seed++)) * 3); boltX = 3 + Hash(seed++) * 16; }
+        // One soft glow that fades out, never a strobe.
+        double bolt = t > boltAt ? Smooth(0, 0.09, t - boltAt) * Math.Exp(-(t - boltAt) * 4) : 0;
+
+        foreach (var k in KeyLayout.Keys)
+        {
+            double light = 0, tone = 0;
+            foreach (var d in drops)
+            {
+                if (Math.Abs(d.X - k.X) > k.Width / 2 + 0.15) continue;
+                double behind = d.Y - k.Y;
+                double v = behind < 0 ? Smooth(-0.7, 0, behind) : Math.Exp(-behind * 1.1);
+                if (v > light) { light = v; tone = d.Tone; }
+            }
+            var drop = Mix(Rgb(15, 80, 255), Rgb(130, 215, 255), light * 0.8 + tone * 0.2);
+            double flash = bolt * Math.Exp(-Math.Abs(k.X - boltX) * 0.16);
+            colors[k.Index] = Rgb(0, 4, 16) + drop * (float)light + Rgb(190, 200, 255) * (float)flash;
+        }
+    }
+}
+
+internal sealed class Ocean : IEffect
+{
+    private static readonly (double, Vector3)[] Water =
+        [(0, Rgb(0, 8, 45)), (0.45, Rgb(0, 55, 130)), (0.72, Rgb(0, 160, 175)), (0.9, Rgb(90, 235, 215)), (1, Rgb(225, 255, 250))];
+
+    public void Render(in FrameInput frame, Span<Vector3> colors)
+    {
+        double t = frame.Time;
+        foreach (var k in KeyLayout.Keys)
+        {
+            double bend = Math.Sin(k.Y * 0.75 + t * 0.4) * 0.9;
+            double swell = 0.5 + 0.5 * Math.Sin(k.X * 0.5 + bend - t * 1.25);
+            double chop = 0.5 + 0.5 * Math.Sin(k.X * 1.15 - k.Y * 0.9 - t * 1.9);
+            double foam = Noise(k.X * 0.9 - t * 0.8, k.Y * 0.9, t * 0.5);
+            colors[k.Index] = Ramp(Water, Clamp(Math.Pow(swell, 1.6) * 0.68 + chop * 0.14 + foam * 0.2));
+        }
+    }
+}
+
+internal sealed class Night : IEffect
+{
+    private sealed record Shot(double Start, double X, double Y, double Vx, double Vy);
+
+    private Shot? shot;
+    private long seed = 500;
+    private double nextAt = 2.5;
+
+    public void Render(in FrameInput frame, Span<Vector3> colors)
+    {
+        double t = frame.Time;
+        if (shot is null && t > nextAt)
+        {
+            bool right = Hash(seed++) > 0.5;
+            double x = right ? 1 + Hash(seed++) * 6 : 21 - Hash(seed++) * 6;
+            shot = new Shot(t, x, Hash(seed++) * 1.5, (right ? 1 : -1) * 13, 3.6);
+        }
+        if (shot is not null && t - shot.Start > 1.8) { shot = null; nextAt = t + 3 + Hash(seed++) * 5; }
+
+        foreach (var k in KeyLayout.Keys)
+        {
+            double own = Hash(k.Index * 31 + 7);
+            double twinkle = own > 0.45 ? Math.Pow(0.5 + 0.5 * Math.Sin(t * (0.5 + own * 1.1) + own * 60), 5) : 0;
+            var star = Mix(Rgb(255, 205, 140), Rgb(175, 205, 255), Hash(k.Index * 17 + 3));
+            var c = Rgb(14, 10, 62) * (float)(0.55 + 0.45 * Noise(k.X * 0.25, k.Y * 0.3, t * 0.08)) + star * (float)(twinkle * 0.85);
+            if (shot is not null)
+            {
+                double age = t - shot.Start, speed = Math.Sqrt(shot.Vx * shot.Vx + shot.Vy * shot.Vy);
+                double ux = shot.Vx / speed, uy = shot.Vy / speed;
+                double dx = k.X - (shot.X + shot.Vx * age), dy = k.Y - (shot.Y + shot.Vy * age);
+                double along = dx * ux + dy * uy, across = Math.Abs(dx * uy - dy * ux);
+                double tail = along > 0 ? Math.Exp(-along * 2.5) : Math.Exp(along * 0.42);
+                c += Rgb(255, 250, 235) * (float)(tail * Smooth(0.95, 0.15, across));
+            }
+            colors[k.Index] = c;
+        }
+    }
+}
+
+internal sealed class Lava : IEffect
+{
+    private static readonly (double, Vector3)[] Wax =
+        [(0, Rgb(5, 0, 26)), (0.35, Rgb(26, 0, 58)), (0.6, Rgb(225, 12, 45)), (0.82, Rgb(255, 65, 5)), (1, Rgb(255, 135, 15))];
+
+    private readonly (double X, double Phase, double Speed, double Radius)[] blobs =
+        [.. Enumerable.Range(0, 6).Select(i => (1.5 + i * 3.9, Hash(i + 80) * 6.3, 0.22 + Hash(i + 90) * 0.2, 1.4 + Hash(i + 70) * 0.9))];
+
+    public void Render(in FrameInput frame, Span<Vector3> colors)
+    {
+        double t = frame.Time;
+        foreach (var k in KeyLayout.Keys)
+        {
+            double field = 0;
+            foreach (var b in blobs)
+            {
+                double dx = k.X - (b.X + Math.Sin(t * b.Speed * 0.8 + b.Phase * 2) * 2.1);
+                double dy = k.Y - (KeyLayout.Height / 2 + Math.Sin(t * b.Speed * 1.7 + b.Phase) * 3.2);
+                field += b.Radius * b.Radius / (dx * dx + dy * dy + 0.7);
+            }
+            colors[k.Index] = Ramp(Wax, Smooth(0.35, 2.1, field));
+        }
+    }
+}

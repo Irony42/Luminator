@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="src/Luminator.Core/Luminator.Core.csproj" />
+  <Project Path="src/Luminator.App/Luminator.App.csproj" />
+  <Project Path="tools/Luminator.Play/Luminator.Play.csproj" />
+  <Project Path="tests/Luminator.Core.Tests/Luminator.Core.Tests.csproj" />
+</Solution>

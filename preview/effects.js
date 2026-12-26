@@ -103,7 +103,7 @@
   const DIGIT_KEYS = KEYS.filter((k) => k.row === 1 && k.col >= 1 && k.col <= 14);
   const isNumpad = (key) => key.x > 18.5;
 
-  const FIRE = [[0, [6, 0, 0]], [0.25, [90, 6, 0]], [0.5, [225, 45, 0]], [0.75, [255, 125, 5]], [1, [255, 215, 90]]];
+  const FIRE = [[0, [6, 0, 0]], [0.25, [90, 6, 0]], [0.5, [225, 38, 0]], [0.75, [255, 85, 0]], [1, [255, 140, 8]]];
   function fire() {
     return ({ t }, set) => {
       for (const k of KEYS) {
@@ -133,7 +133,7 @@
 
   function rain() {
     const drops = [];
-    let next = 0, seed = 1, boltAt = 7, boltX = 6;
+    let next = 0, seed = 1, boltAt = 3, boltX = 6;
     return ({ t, dt }, set) => {
       next -= dt;
       while (next <= 0) {
@@ -142,7 +142,7 @@
       }
       for (const d of drops) d.y += d.v * dt;
       while (drops.length && drops[0].y > HEIGHT + 6) drops.shift();
-      if (t > boltAt + 1.2) { boltAt = t + 8 + hash(seed++) * 8; boltX = 3 + hash(seed++) * 16; }
+      if (t > boltAt + 1.2) { boltAt = t + 0.5 + Math.min(9, -Math.log(1 - hash(seed++)) * 3); boltX = 3 + hash(seed++) * 16; }
       // One soft glow that fades out, never a strobe.
       const bolt = t > boltAt ? smooth(0, 0.09, t - boltAt) * Math.exp(-(t - boltAt) * 4) : 0;
       for (const k of KEYS) {
@@ -199,7 +199,7 @@
     };
   }
 
-  const LAVA = [[0, [28, 0, 48]], [0.4, [120, 0, 95]], [0.62, [255, 20, 75]], [0.85, [255, 90, 10]], [1, [255, 175, 40]]];
+  const LAVA = [[0, [5, 0, 26]], [0.35, [26, 0, 58]], [0.6, [225, 12, 45]], [0.82, [255, 65, 5]], [1, [255, 135, 15]]];
   function lava() {
     const blobs = Array.from({ length: 6 }, (_, i) => ({ x: 1.5 + i * 3.9, p: hash(i + 80) * 6.3, s: 0.22 + hash(i + 90) * 0.2, r: 1.4 + hash(i + 70) * 0.9 }));
     return ({ t }, set) => {
@@ -210,7 +210,7 @@
           const by = HEIGHT / 2 + Math.sin(t * b.s * 1.7 + b.p) * 3.2;
           field += (b.r * b.r) / ((k.x - bx) ** 2 + (k.y - by) ** 2 + 0.7);
         }
-        set(k, ramp(LAVA, smooth(0.1, 2.1, field)));
+        set(k, ramp(LAVA, smooth(0.35, 2.1, field)));
       }
     };
   }
@@ -322,7 +322,7 @@
     { id: 'pluie', name: 'Pluie d’orage', group: 'ambiance', create: rain, text: 'Des gouttes tombent de haut en bas. De temps en temps, un éclair doux.' },
     { id: 'ocean', name: 'Océan', group: 'ambiance', create: ocean, text: 'La houle traverse le clavier, avec un peu d’écume sur les crêtes.' },
     { id: 'nuit', name: 'Nuit étoilée', group: 'ambiance', create: night, text: 'Les touches scintillent une à une, et une étoile filante passe parfois. Le plus discret du lot.' },
-    { id: 'lave', name: 'Lampe à lave', group: 'ambiance', create: lava, text: 'De grosses bulles roses et orange montent, se rejoignent et se séparent.' },
+    { id: 'lave', name: 'Lampe à lave', group: 'ambiance', create: lava, text: 'De grosses bulles rouges et orange montent, se rejoignent et se séparent.' },
     { id: 'ondulation', name: 'Ondulation', group: 'frappe', create: ripple, reactive: true, text: 'Chaque touche enfoncée lance un cercle de lumière, comme un caillou dans l’eau.' },
     { id: 'chaleur', name: 'Traces de chaleur', group: 'frappe', create: heatmap, reactive: true, text: 'Les touches que tu utilises chauffent du bleu au rouge, puis refroidissent.' },
     { id: 'temperature', name: 'Température du PC', group: 'utile', create: temperature, text: 'Jauge du processeur sur les touches F, de la carte graphique sur les chiffres. Le reste prend la couleur du plus chaud.' },

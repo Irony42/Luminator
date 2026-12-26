@@ -1,10 +1,10 @@
-// Minimal static server for local preview: node dev/serve.mjs [port]
+// Minimal static server for local preview: node preview/serve.mjs [port]
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { join, normalize, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = join(fileURLToPath(new URL('.', import.meta.url)), '..');
+const root = join(fileURLToPath(new URL('.', import.meta.url)));
 const port = Number(process.argv[2] || 8791);
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json' };
 
