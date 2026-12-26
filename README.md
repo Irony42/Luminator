@@ -2,20 +2,24 @@
 
 Des effets lumineux faits maison pour le clavier Razer Ornata Chroma (AZERTY), dans un petit programme Windows posé à côté de l’horloge.
 
-Huit effets : Feu de camp, Aurore boréale, Pluie d’orage, Océan, Nuit étoilée, Lampe à lave, Traces de chaleur (les touches utilisées chauffent) et Égaliseur (suit le son du PC).
+Huit effets : Feu de camp, Aurore boréale, Pluie d’orage, Océan, Nuit étoilée, Lampe à lave, Traces de chaleur (les touches utilisées chauffent) et Égaliseur (suit le son du PC).
+
+![La fenêtre de Luminator : le clavier en direct avec l’effet Océan, les réglages et les huit effets animés](docs/fenetre.png)
 
 ## Utiliser
 
-- **Clic gauche** sur l’icône : la fenêtre, avec les effets animés, la vitesse, la luminosité, l’ondulation à chaque touche, le minuteur et le démarrage avec Windows.
-- **Clic droit** : changer d’effet, mettre en pause (Synapse reprend le clavier) ou quitter.
-- **Minuteur** : les touches F12 à F1 s’éteignent une à une par-dessus l’effet. À la fin, tout le clavier clignote en blanc pendant 10 secondes et Windows affiche une notification. En pause, il n’y a que la notification. Quitter Luminator arrête le minuteur.
+- **Clic gauche** sur l’icône : la fenêtre, avec les effets animés, la vitesse, la luminosité, l’ondulation à chaque touche, le minuteur et le démarrage avec Windows.
+- **Clic droit** : changer d’effet, lancer un minuteur, mettre en pause (Synapse reprend le clavier) ou quitter.
+- **Minuteur** : les touches F12 à F1 s’éteignent une à une par-dessus l’effet. À la fin, tout le clavier clignote en blanc pendant 10 secondes et Windows affiche une notification. En pause, il n’y a que la notification. Quitter Luminator arrête le minuteur.
 - Fermer la fenêtre laisse l’effet tourner.
+
+![Un minuteur en cours sur l’effet Aurore boréale : il reste 37 secondes, les touches F9 à F12 sont déjà éteintes](docs/minuteur.png)
 
 Si Synapse éteint le clavier quand le PC est inactif, il l’éteint aussi avec Luminator. Ce délai se règle dans Synapse.
 
 ## Installer
 
-Il faut Windows et le SDK .NET 10. `dev\publish.ps1` fabrique le programme dans `dist\Luminator` ; lance ensuite `Luminator.exe`.
+Il faut Windows et le SDK .NET 10. `dev\publish.ps1` fabrique le programme dans `dist\Luminator` ; lance ensuite `Luminator.exe`.
 
 ## Vie privée
 
@@ -25,13 +29,13 @@ Rien n’est enregistré ni envoyé. Les touches ne sont écoutées que si l’e
 
 Les couleurs partent directement au clavier par USB. Le SDK Chroma 4.0.1 accepte les images mais laisse les touches noires. Il sert seulement à demander à Synapse de ne plus dessiner son propre effet. Rien n’est écrit dans la mémoire du clavier.
 
-Le protocole USB a été décrit par le projet [OpenRazer](https://openrazer.github.io/) ; le code d’ici est indépendant. Le son passe par [NAudio](https://github.com/naudio/NAudio) (MIT).
+Le protocole USB a été décrit par le projet [OpenRazer](https://openrazer.github.io/) ; le code d’ici est indépendant. Le son passe par [NAudio](https://github.com/naudio/NAudio) (MIT).
 
 ## Développer
 
-- `src/Luminator.Core` : effets, moteur, clavier, son. `src/Luminator.App` : icône et fenêtre.
-- `dotnet test Luminator.slnx` : les tests, dont la comparaison des effets avec la page d’aperçu.
-- `dotnet run --project tools/Luminator.Play -c Release -- ocean 60` : joue un effet sur le clavier et mesure la régularité des images.
-- `node preview/serve.mjs`, puis http://localhost:8791 : la page d’aperçu, avec un clavier simulé.
+- `src/Luminator.Core` : effets, moteur, clavier, son. `src/Luminator.App` : icône et fenêtre.
+- `dotnet test Luminator.slnx` : les tests, dont la comparaison des effets avec la page d’aperçu.
+- `dotnet run --project tools/Luminator.Play -c Release -- ocean 60` : joue un effet sur le clavier et mesure la régularité des images.
+- `node preview/serve.mjs`, puis <http://localhost:8791> : la page d’aperçu, avec un clavier simulé.
 
 Projet personnel, sans lien avec Razer.
