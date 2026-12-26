@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Effets lumineux pour l’Ornata Chroma</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --desk: #1d1c1f;
+    --desk-lit: #29282c;
+    --line: #434147;
+    --text: #efedf0;
+    --soft: #b3afb8;
+    --display: Bahnschrift, "DIN Alternate", "Segoe UI", sans-serif;
+    --body: "Segoe UI", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--desk); color: var(--text); font: 16px/1.5 var(--body); padding-bottom: 7rem; }
+  main { max-width: 1240px; margin: 0 auto; padding: 1.5rem clamp(1rem, 3vw, 2.5rem); }
+  h1, h2, h3 { font-family: var(--display); font-weight: 600; margin: 0; line-height: 1.15; }
+  h1 { font-size: 1.15rem; color: var(--soft); font-weight: 400; margin-bottom: 1rem; }
+  h2 { font-size: 1.3rem; margin-bottom: 1rem; }
+  p { margin: 0; }
+  button, input { font: inherit; }
+  :focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+
+  .stage canvas { display: block; width: 100%; border-radius: 12px; cursor: pointer; }
+  .now { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 24rem); gap: 1.25rem 3rem; margin: 1.25rem 0 3rem; align-items: start; }
+  .now h2 { font-size: clamp(1.7rem, 4vw, 2.4rem); margin-bottom: .4rem; }
+  .now p { max-width: 56ch; }
+  .hint { color: var(--soft); margin-top: .5rem !important; min-height: 1.5em; }
+  .actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1rem; }
+
+  .btn { min-height: 44px; padding: .4rem 1.1rem; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--text); cursor: pointer; }
+  .btn:hover { background: var(--desk-lit); border-color: #6b6871; }
+  .btn[aria-pressed="true"], .btn.main { background: var(--text); border-color: var(--text); color: #17161a; font-weight: 600; }
+  .btn:disabled { opacity: .45; cursor: default; }
+
+  .settings { display: grid; gap: .35rem; }
+  .row { display: grid; grid-template-columns: 7.5rem 1fr 3.6rem; gap: .8rem; align-items: center; min-height: 36px; }
+  .row output { text-align: right; font-variant-numeric: tabular-nums; }
+  input[type="range"] { width: 100%; accent-color: var(--text); min-height: 32px; }
+  .choice { grid-template-columns: 7.5rem 1fr; }
+  .choice > div { display: flex; flex-wrap: wrap; gap: .2rem 1rem; }
+  label { cursor: pointer; }
+  .check { display: flex; gap: .6rem; align-items: center; min-height: 40px; }
+  input[type="checkbox"], input[type="radio"] { accent-color: var(--text); width: 1.05rem; height: 1.05rem; margin: 0; flex: none; }
+  .choice label { display: flex; gap: .4rem; align-items: center; min-height: 32px; }
+
+  .shelves { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2.75rem 1.75rem; }
+  .shelf { display: grid; grid-template-columns: subgrid; align-content: start; row-gap: 1.6rem; }
+  .shelf h2 { grid-column: 1 / -1; margin: 0; padding-top: .9rem; border-top: 1px solid var(--line); }
+  .shelf[data-group="ambiance"], .shelf[data-group="utile"] { grid-column: span 3; }
+  .shelf[data-group="frappe"] { grid-column: span 2; }
+  .shelf[data-group="musique"] { grid-column: span 1; }
+  .item .show { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; border-radius: 8px; }
+  .item canvas { display: block; width: 100%; border-radius: 7px; outline: 2px solid transparent; outline-offset: 3px; }
+  .item .show:hover canvas { outline-color: #6b6871; }
+  .item.current .show canvas { outline-color: var(--text); }
+  .under { display: flex; justify-content: space-between; align-items: center; gap: .75rem; margin-top: .7rem; }
+  .under h3 { font-size: 1.08rem; }
+  .under .btn { padding-inline: .9rem; }
+
+  .bar { position: fixed; inset: auto 0 0; background: #121114; border-top: 1px solid var(--line); }
+  .bar > div { max-width: 1240px; margin: 0 auto; padding: .7rem clamp(1rem, 3vw, 2.5rem); display: flex; gap: .75rem 1.25rem; align-items: center; justify-content: space-between; }
+  .bar .btn { flex: none; }
+
+  @media (max-width: 860px) {
+    .now { grid-template-columns: 1fr; }
+    .shelves { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .shelf[data-group] { grid-column: 1 / -1; }
+  }
+  @media (max-width: 560px) {
+    .shelves { grid-template-columns: 1fr; }
+    .bar > div { flex-direction: column; align-items: stretch; }
+    body { padding-bottom: 11rem; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Effets lumineux pour ton Razer Ornata Chroma</h1>
+
+  <section class="stage" aria-label="Clavier simulé">
+    <canvas id="big" tabindex="0" role="img" aria-label="Clavier simulé. Tape au clavier ou clique sur une touche."></canvas>
+  </section>
+
+  <section class="now" aria-live="off">
+    <div>
+      <h2 id="name"></h2>
+      <p id="text"></p>
+      <p class="hint" id="hint"></p>
+      <div class="actions">
+        <button class="btn" id="keep" type="button" aria-pressed="false">Garder</button>
+        <button class="btn" id="pause" type="button">Mettre en pause</button>
+      </div>
+    </div>
+    <div class="settings" id="settings"></div>
+  </section>
+
+  <div class="shelves" id="shelves"></div>
+</main>
+
+<div class="bar"><div>
+  <p id="chosen" aria-live="polite"></p>
+  <button class="btn main" id="copy" type="button" disabled>Copier mon choix</button>
+</div></div>
+
+<script src="effects.js"></script>
+<script>
+(() => {
+  'use strict';
+  const { KEYS, BY_CODE, EFFECTS, WIDTH, HEIGHT, rippleLight } = RazerEffects;
+  const $ = (id) => document.getElementById(id);
+  const GROUPS = [['ambiance', 'Ambiances'], ['frappe', 'Réagit à la frappe'], ['musique', 'Musique'], ['utile', 'Utiles']];
+  const PAD = 0.45; // chassis border, in key widths
+
+  // ------------------------------------------------------------ state
+
+  const STORE = 'razer-effets-v1';
+  const saved = (() => { try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch { return {}; } })();
+  const kept = new Set((saved.kept || []).filter((id) => EFFECTS.some((e) => e.id === id)));
+  const options = {};
+  for (const e of EFFECTS) options[e.id] = { speed: 1, light: 1, ripple: false, ...(saved.options || {})[e.id] };
+  const params = { cpu: 62, gpu: 48, today: 'rouge', tomorrow: 'bleu', duration: 20 };
+  const save = () => { try { localStorage.setItem(STORE, JSON.stringify({ kept: [...kept], options })); } catch { /* private mode */ } };
+
+  let current = EFFECTS.find((e) => e.id === location.hash.slice(1)) || EFFECTS[0];
+  let paused = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ------------------------------------------------------------ typing (real, or simulated when idle)
+
+  const phrase = [...'le clavier s’illumine a chaque touche '].map((c) => c === ' ' ? BY_CODE.get('Space')
+    : KEYS.find((k) => k.row > 1 && k.x < 15 && k.legend === c.toUpperCase())).filter(Boolean);
+  function typist() {
+    let at = 0, wait = 0.3;
+    return (dt, presses) => {
+      wait -= dt;
+      if (wait > 0) return;
+      presses.push({ key: phrase[at++ % phrase.length], age: 0 });
+      wait = 0.16 + Math.random() * 0.3;
+    };
+  }
+  const agePresses = (presses, dt) => {
+    for (const p of presses) p.age += dt;
+    while (presses.length && presses[0].age > 2) presses.shift();
+  };
+
+  // ------------------------------------------------------------ one running effect
+
+  function player(effect) {
+    const frame = effect.create();
+    const colors = KEYS.map(() => [0, 0, 0]);
+    let t = 0;
+    return {
+      colors,
+      step(dt, presses) {
+        const o = options[effect.id];
+        const d = dt * o.speed;
+        t += d;
+        frame({ t, dt: d, presses, params }, (key, c) => {
+          const extra = o.ripple && !effect.reactive ? rippleLight(key, presses) : null;
+          for (let i = 0; i < 3; i++) colors[key.index][i] = Math.min(255, Math.max(0, (c[i] + (extra ? extra[i] : 0)) * o.light));
+        });
+      },
+    };
+  }
+
+  // ------------------------------------------------------------ drawing
+
+  function fit(canvas) {
+    const w = canvas.clientWidth;
+    const u = w / (WIDTH + PAD * 2);
+    const h = Math.round(u * (HEIGHT + PAD * 2));
+    const dpr = Math.min(2, devicePixelRatio || 1);
+    canvas.style.height = h + 'px';
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+    }
+    return u * dpr;
+  }
+  // LEDs look brighter than the same value on a screen, hence the lift.
+  const lift = (v) => Math.round(255 * Math.pow(v / 255, 0.72));
+  const css = (c, a = 1) => `rgba(${lift(c[0])},${lift(c[1])},${lift(c[2])},${a})`;
+
+  function keyPath(ctx, k, u, inset) {
+    const r = u * 0.12, g = u * inset;
+    const X = (v) => (v + PAD) * u, Y = X;
+    ctx.beginPath();
+    if (k.iso) {
+      const x1 = X(k.iso.left) + g, x2 = X(k.left) + g, x3 = X(k.left + k.w) - g;
+      const y1 = Y(k.iso.top) + g, y2 = Y(k.top) - g, y3 = Y(k.top + 1) - g;
+      ctx.moveTo(x1 + r, y1);
+      ctx.arcTo(x3, y1, x3, y3, r); ctx.arcTo(x3, y3, x2, y3, r); ctx.arcTo(x2, y3, x2, y2, r);
+      ctx.lineTo(x2, y2); ctx.arcTo(x1, y2, x1, y1, r); ctx.arcTo(x1, y1, x3, y1, r);
+      ctx.closePath();
+    } else ctx.roundRect(X(k.left) + g, Y(k.top) + g, k.w * u - 2 * g, k.h * u - 2 * g, r);
+  }
+
+  function draw(canvas, colors, u, detailed, presses) {
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#0a0a0b';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    if (!detailed) {
+      for (const k of KEYS) { keyPath(ctx, k, u, 0.07); ctx.fillStyle = '#18181a'; ctx.fill(); ctx.fillStyle = css(colors[k.index], 0.92); ctx.fill(); }
+      return;
+    }
+    // Light leaking around the caps.
+    for (const k of KEYS) {
+      ctx.shadowColor = css(colors[k.index]); ctx.shadowBlur = u * 0.42;
+      keyPath(ctx, k, u, 0.05); ctx.fillStyle = css(colors[k.index], 0.75); ctx.fill();
+    }
+    ctx.shadowBlur = 0;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (const k of KEYS) {
+      const c = colors[k.index];
+      const down = presses.some((p) => p.key === k && p.age < 0.13);
+      keyPath(ctx, k, u, down ? 0.13 : 0.085);
+      ctx.fillStyle = down ? '#0c0c0d' : '#161618'; ctx.fill();
+      ctx.fillStyle = css(c, 0.2); ctx.fill();
+      if (u < 20 || !k.legend) continue;
+      const word = k.legend.length > 1;
+      ctx.font = `${word ? 400 : 600} ${u * (word ? 0.25 : 0.42)}px Bahnschrift, "Segoe UI Symbol", "Segoe UI", sans-serif`;
+      const x = (k.x + PAD) * u, y = (k.top + (k.iso ? 0.5 : k.h / 2) + PAD) * u;
+      ctx.fillStyle = 'rgba(255,255,255,.13)'; ctx.fillText(k.legend, x, y);
+      ctx.fillStyle = css(c.map((v) => v + (255 - v) * 0.22 * (Math.max(...c) / 255))); ctx.fillText(k.legend, x, y);
+    }
+  }
+
+  // ------------------------------------------------------------ gallery
+
+  const minis = [];
+  for (const [group, title] of GROUPS) {
+    const shelf = document.createElement('section');
+    shelf.className = 'shelf'; shelf.dataset.group = group;
+    shelf.innerHTML = `<h2>${title}</h2>`;
+    for (const effect of EFFECTS.filter((e) => e.group === group)) {
+      const item = document.createElement('div');
+      item.className = 'item';
+      item.innerHTML = `<button class="show" type="button" aria-label="Voir ${effect.name} en grand"><canvas></canvas></button>
+        <div class="under"><h3>${effect.name}</h3><button class="btn keep" type="button" aria-label="Garder ${effect.name}"></button></div>`;
+      const mini = { effect, item, canvas: item.querySelector('canvas'), keep: item.querySelector('.keep'), player: player(effect), presses: [], type: typist(), visible: true };
+      item.querySelector('.show').addEventListener('click', () => select(effect, true));
+      mini.keep.addEventListener('click', (ev) => { toggle(effect); if (ev.detail) ev.currentTarget.blur(); });
+      minis.push(mini);
+      shelf.append(item);
+    }
+    $('shelves').append(shelf);
+  }
+  const watcher = new IntersectionObserver((entries) => {
+    for (const e of entries) minis.find((m) => m.canvas === e.target).visible = e.isIntersecting;
+  });
+  minis.forEach((m) => watcher.observe(m.canvas));
+
+  // ------------------------------------------------------------ choices
+
+  const listed = () => EFFECTS.filter((e) => kept.has(e.id));
+  function toggle(effect) { if (!kept.delete(effect.id)) kept.add(effect.id); save(); refresh(); }
+  function describe(effect) {
+    const o = options[effect.id], notes = [];
+    if (o.speed !== 1) notes.push(`vitesse ${Math.round(o.speed * 100)} %`);
+    if (o.light !== 1) notes.push(`luminosité ${Math.round(o.light * 100)} %`);
+    if (o.ripple && !effect.reactive) notes.push('avec ondulation à la frappe');
+    return effect.name + (notes.length ? ` (${notes.join(', ')})` : '');
+  }
+  function refresh() {
+    for (const m of minis) {
+      const on = kept.has(m.effect.id);
+      m.keep.textContent = on ? 'Gardé' : 'Garder'; m.keep.setAttribute('aria-pressed', on);
+      m.item.classList.toggle('current', m.effect === current);
+    }
+    const on = kept.has(current.id);
+    $('keep').textContent = on ? 'Gardé' : 'Garder cet effet'; $('keep').setAttribute('aria-pressed', on);
+    $('pause').textContent = paused ? 'Relancer' : 'Mettre en pause';
+    const list = listed();
+    $('chosen').textContent = list.length ? `Tu gardes : ${list.map((e) => e.name).join(', ')}.` : 'Garde les effets qui te plaisent, puis colle ta liste dans la conversation.';
+    $('copy').disabled = !list.length;
+  }
+  $('keep').addEventListener('click', (ev) => { toggle(current); if (ev.detail) ev.currentTarget.blur(); });
+  $('pause').addEventListener('click', (ev) => { paused = !paused; refresh(); if (ev.detail) ev.currentTarget.blur(); });
+  $('copy').addEventListener('click', async (ev) => {
+    const button = ev.currentTarget;
+    const text = 'Je garde ces effets :\n' + listed().map((e) => '- ' + describe(e)).join('\n');
+    let ok = true;
+    try { await navigator.clipboard.writeText(text); } catch {
+      const area = document.createElement('textarea');
+      area.value = text; document.body.append(area); area.select(); ok = document.execCommand('copy'); area.remove();
+    }
+    button.textContent = ok ? 'Copié' : 'Copie refusée par le navigateur';
+    setTimeout(() => { button.textContent = 'Copier mon choix'; }, 1800);
+  });
+
+  // ------------------------------------------------------------ settings of the current effect
+
+  function slider(label, value, min, max, step, unit, onInput) {
+    const row = document.createElement('label');
+    row.className = 'row';
+    row.innerHTML = `<span>${label}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${value}"><output>${value}${unit}</output>`;
+    row.querySelector('input').addEventListener('input', (ev) => { row.querySelector('output').textContent = ev.target.value + unit; onInput(+ev.target.value); dirty = true; });
+    $('settings').append(row);
+  }
+  function days(label, field) {
+    const row = document.createElement('div');
+    row.className = 'row choice'; row.setAttribute('role', 'radiogroup'); row.setAttribute('aria-label', label);
+    row.innerHTML = `<span>${label}</span><div>${['bleu', 'blanc', 'rouge'].map((d) => `<label><input type="radio" name="${field}" value="${d}" ${params[field] === d ? 'checked' : ''}>${d}</label>`).join('')}</div>`;
+    row.addEventListener('change', (ev) => { params[field] = ev.target.value; dirty = true; });
+    $('settings').append(row);
+  }
+  function buildSettings() {
+    $('settings').replaceChildren();
+    const o = options[current.id];
+    if (current.id === 'temperature') {
+      slider('Processeur', params.cpu, 30, 95, 1, ' °C', (v) => { params.cpu = v; });
+      slider('Carte graphique', params.gpu, 30, 95, 1, ' °C', (v) => { params.gpu = v; });
+    } else if (current.id === 'tempo') {
+      days('Aujourd’hui', 'today'); days('Demain', 'tomorrow');
+    } else if (current.group !== 'utile') {
+      slider('Vitesse', Math.round(o.speed * 100), 25, 200, 5, ' %', (v) => { o.speed = v / 100; save(); });
+    }
+    slider('Luminosité', Math.round(o.light * 100), 20, 100, 5, ' %', (v) => { o.light = v / 100; save(); });
+    if (!current.reactive) {
+      const row = document.createElement('label');
+      row.className = 'check';
+      row.innerHTML = `<input type="checkbox" ${o.ripple ? 'checked' : ''}>Ajouter l’ondulation à la frappe`;
+      row.querySelector('input').addEventListener('change', (ev) => { o.ripple = ev.target.checked; save(); hint(); });
+      $('settings').append(row);
+    }
+  }
+
+  // ------------------------------------------------------------ large keyboard
+
+  let stage = player(current), stagePresses = [], idle = 99, dirty = true;
+  const stageTypist = typist();
+  const reacts = () => current.reactive || options[current.id].ripple;
+  function hint() {
+    $('hint').textContent = reacts() ? (idle > 4 ? 'Frappe simulée : tape sur ton clavier pour essayer toi-même.' : 'C’est ta frappe.')
+      : current.id === 'minuteur' ? 'Démonstration accélérée : 20 secondes.' : '';
+  }
+  function select(effect, focus) {
+    current = effect; stage = player(effect); stagePresses = []; dirty = true;
+    $('name').textContent = effect.name; $('text').textContent = effect.text;
+    history.replaceState(null, '', '#' + effect.id);
+    buildSettings(); refresh(); hint();
+    if (focus) {
+      $('big').focus({ preventScroll: true });
+      const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if ($('big').getBoundingClientRect().top < 0) scrollTo({ top: 0, behavior: calm ? 'auto' : 'smooth' });
+    }
+  }
+  function press(key) { if (!key) return; if (idle > 4) stagePresses.length = 0; stagePresses.push({ key, age: 0 }); idle = 0; hint(); }
+
+  addEventListener('keydown', (ev) => {
+    if (ev.repeat || ev.ctrlKey && ev.key !== 'Control' || ev.metaKey && ev.key !== 'Meta') return;
+    const free = ev.target === document.body || ev.target === $('big');
+    if (!free) return;
+    // Keep the page still while trying the effect.
+    if (/^(Space|Arrow|Quote|Slash|Page|Home|End|Numpad)/.test(ev.code)) ev.preventDefault();
+    press(BY_CODE.get(ev.code));
+  });
+  $('big').addEventListener('pointerdown', (ev) => {
+    const box = ev.currentTarget.getBoundingClientRect();
+    const u = box.width / (WIDTH + PAD * 2);
+    const x = (ev.clientX - box.left) / u - PAD, y = (ev.clientY - box.top) / u - PAD;
+    press(KEYS.find((k) => x >= k.left && x < k.left + k.w && y >= k.top && y < k.top + k.h));
+  });
+
+  // ------------------------------------------------------------ loop
+
+  let last = performance.now(), sinceMini = 0, first = true;
+  function loop(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    const before = idle;
+    idle += dt;
+    if (before <= 4 && idle > 4) hint();
+    if (!paused || dirty) {
+      const d = paused ? 0.0001 : dt;
+      agePresses(stagePresses, d);
+      if (reacts() && idle > 4 && !paused) stageTypist(d, stagePresses);
+      stage.step(d, stagePresses);
+      draw($('big'), stage.colors, fit($('big')), true, stagePresses);
+    }
+    sinceMini += dt;
+    if (first || (!paused && sinceMini > 0.045) || dirty) {
+      const d = first ? 3 : paused ? 0.0001 : sinceMini;
+      for (const m of minis) {
+        if (!m.visible && !first) continue;
+        agePresses(m.presses, first ? 0 : d);
+        if (m.effect.reactive || options[m.effect.id].ripple) m.type(d, m.presses);
+        m.player.step(d, m.presses);
+        draw(m.canvas, m.player.colors, fit(m.canvas), false, m.presses);
+      }
+      sinceMini = 0; first = false;
+    }
+    dirty = false;
+    requestAnimationFrame(loop);
+  }
+  addEventListener('resize', () => { dirty = true; });
+
+  select(current, false);
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

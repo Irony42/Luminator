@@ -1,0 +1,335 @@
+// Lighting effects for the Razer Ornata Chroma (ISO, French AZERTY).
+//
+// Pure code: no DOM, no Razer SDK. The preview page draws the colours on a canvas; the real program
+// will send the same colours to the keyboard. Classic script on purpose, so the page also works from file://.
+//
+// Every key carries its cell in the 6 x 22 grid of the Chroma SDK (row, col) and its physical
+// centre (x, y) in key widths, so waves and distances look right on the real keyboard.
+(function (root) {
+  'use strict';
+
+  const ROWS = 6;
+  const COLS = 22;
+  const WIDTH = 22.5;
+  const HEIGHT = 6.25;
+
+  // ---------------------------------------------------------------- layout
+
+  // [KeyboardEvent.code, legend, SDK column, width in key units]; a number alone is a gap.
+  const LAYOUT = [
+    { y: 0, keys: [['Escape', 'Échap', 1, 1], 1, ['F1', 'F1', 3, 1], ['F2', 'F2', 4, 1], ['F3', 'F3', 5, 1], ['F4', 'F4', 6, 1], 0.5,
+      ['F5', 'F5', 7, 1], ['F6', 'F6', 8, 1], ['F7', 'F7', 9, 1], ['F8', 'F8', 10, 1], 0.5,
+      ['F9', 'F9', 11, 1], ['F10', 'F10', 12, 1], ['F11', 'F11', 13, 1], ['F12', 'F12', 14, 1], 0.25,
+      ['PrintScreen', 'Impr', 15, 1], ['ScrollLock', 'Arrêt', 16, 1], ['Pause', 'Pause', 17, 1]] },
+    { y: 1.25, keys: [['Backquote', '²', 1, 1], ['Digit1', '1', 2, 1], ['Digit2', '2', 3, 1], ['Digit3', '3', 4, 1], ['Digit4', '4', 5, 1],
+      ['Digit5', '5', 6, 1], ['Digit6', '6', 7, 1], ['Digit7', '7', 8, 1], ['Digit8', '8', 9, 1], ['Digit9', '9', 10, 1], ['Digit0', '0', 11, 1],
+      ['Minus', ')', 12, 1], ['Equal', '=', 13, 1], ['Backspace', '←', 14, 2], 0.25,
+      ['Insert', 'Inser', 15, 1], ['Home', '↖', 16, 1], ['PageUp', '⇞', 17, 1], 0.25,
+      ['NumLock', 'Verr', 18, 1], ['NumpadDivide', '/', 19, 1], ['NumpadMultiply', '*', 20, 1], ['NumpadSubtract', '-', 21, 1]] },
+    { y: 2.25, keys: [['Tab', 'Tab', 1, 1.5], ['KeyQ', 'A', 2, 1], ['KeyW', 'Z', 3, 1], ['KeyE', 'E', 4, 1], ['KeyR', 'R', 5, 1], ['KeyT', 'T', 6, 1],
+      ['KeyY', 'Y', 7, 1], ['KeyU', 'U', 8, 1], ['KeyI', 'I', 9, 1], ['KeyO', 'O', 10, 1], ['KeyP', 'P', 11, 1], ['BracketLeft', '^', 12, 1], ['BracketRight', '$', 13, 1],
+      1.75, ['Delete', 'Suppr', 15, 1], ['End', 'Fin', 16, 1], ['PageDown', '⇟', 17, 1], 0.25,
+      ['Numpad7', '7', 18, 1], ['Numpad8', '8', 19, 1], ['Numpad9', '9', 20, 1], ['NumpadAdd', '+', 21, 1, 2]] },
+    { y: 3.25, keys: [['CapsLock', 'Maj', 1, 1.75], ['KeyA', 'Q', 2, 1], ['KeyS', 'S', 3, 1], ['KeyD', 'D', 4, 1], ['KeyF', 'F', 5, 1], ['KeyG', 'G', 6, 1],
+      ['KeyH', 'H', 7, 1], ['KeyJ', 'J', 8, 1], ['KeyK', 'K', 9, 1], ['KeyL', 'L', 10, 1], ['Semicolon', 'M', 11, 1], ['Quote', 'ù', 12, 1], ['Backslash', '*', 13, 1],
+      ['Enter', '↵', 14, 1.25], 3.5, ['Numpad4', '4', 18, 1], ['Numpad5', '5', 19, 1], ['Numpad6', '6', 20, 1]] },
+    { y: 4.25, keys: [['ShiftLeft', '⇧', 1, 1.25], ['IntlBackslash', '<', 2, 1], ['KeyZ', 'W', 3, 1], ['KeyX', 'X', 4, 1], ['KeyC', 'C', 5, 1], ['KeyV', 'V', 6, 1],
+      ['KeyB', 'B', 7, 1], ['KeyN', 'N', 8, 1], ['KeyM', ',', 9, 1], ['Comma', ';', 10, 1], ['Period', ':', 11, 1], ['Slash', '!', 12, 1], ['ShiftRight', '⇧', 14, 2.75],
+      1.25, ['ArrowUp', '↑', 16, 1], 1.25, ['Numpad1', '1', 18, 1], ['Numpad2', '2', 19, 1], ['Numpad3', '3', 20, 1], ['NumpadEnter', '↵', 21, 1, 2]] },
+    { y: 5.25, keys: [['ControlLeft', 'Ctrl', 1, 1.25], ['MetaLeft', 'Win', 2, 1.25], ['AltLeft', 'Alt', 3, 1.25], ['Space', '', 7, 6.25], ['AltRight', 'AltGr', 11, 1.25],
+      ['Fn', 'Fn', 12, 1.25], ['ContextMenu', '≣', 13, 1.25], ['ControlRight', 'Ctrl', 14, 1.25], 0.25,
+      ['ArrowLeft', '←', 15, 1], ['ArrowDown', '↓', 16, 1], ['ArrowRight', '→', 17, 1], 0.25, ['Numpad0', '0', 19, 2], ['NumpadDecimal', '.', 20, 1]] },
+  ];
+
+  const KEYS = [];
+  LAYOUT.forEach((line, row) => {
+    let left = 0;
+    for (const item of line.keys) {
+      if (typeof item === 'number') { left += item; continue; }
+      const [code, legend, col, w, h = 1] = item;
+      const key = { code, legend, row, col, cell: row * COLS + col, left, top: line.y, w, h, x: left + w / 2, y: line.y + h / 2 };
+      // The ISO Enter key covers two rows: its upper part is a quarter unit wider on the left.
+      if (code === 'Enter') { key.iso = { left: 13.5, top: 2.25, w: 1.5 }; key.y = 3.25; }
+      KEYS.push(key);
+      left += w;
+    }
+  });
+  KEYS.forEach((key, index) => { key.index = index; });
+  const BY_CODE = new Map(KEYS.map((key) => [key.code, key]));
+
+  // ---------------------------------------------------------------- maths and colour
+
+  const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
+  const mix = (a, b, t) => a + (b - a) * t;
+  const smooth = (lo, hi, v) => { const t = clamp((v - lo) / (hi - lo)); return t * t * (3 - 2 * t); };
+  const mixColor = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
+  const scale = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
+  const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+
+  /** Colour ramp: stops are [position, [r, g, b]] in ascending order. */
+  function ramp(stops, v) {
+    if (v <= stops[0][0]) return stops[0][1];
+    for (let i = 1; i < stops.length; i++) {
+      if (v <= stops[i][0]) return mixColor(stops[i - 1][1], stops[i][1], (v - stops[i - 1][0]) / (stops[i][0] - stops[i - 1][0]));
+    }
+    return stops[stops.length - 1][1];
+  }
+
+  /** Repeatable pseudo-random number in [0, 1) for a whole number. */
+  function hash(n) {
+    let h = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b);
+    h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  }
+
+  /** Smooth 3D value noise in [0, 1]. */
+  function noise(x, y, z) {
+    const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
+    const f = (t) => t * t * (3 - 2 * t);
+    const u = f(x - xi), v = f(y - yi), w = f(z - zi);
+    const at = (a, b, c) => hash((xi + a) * 7919 + (yi + b) * 104729 + (zi + c) * 1299709);
+    const plane = (c) => mix(mix(at(0, 0, c), at(1, 0, c), u), mix(at(0, 1, c), at(1, 1, c), u), v);
+    return mix(plane(0), plane(1), w);
+  }
+
+  // ---------------------------------------------------------------- effects
+  //
+  // create() returns a frame function: frame({ t, dt, presses, params }, set)
+  //   t, dt     seconds
+  //   presses   [{ key, age }] recent key presses, age in seconds
+  //   set(key, [r, g, b])   0 to 255, clamped by the caller
+
+  const FUNCTION_KEYS = Array.from({ length: 12 }, (_, i) => BY_CODE.get('F' + (i + 1)));
+  const DIGIT_KEYS = KEYS.filter((k) => k.row === 1 && k.col >= 1 && k.col <= 14);
+  const isNumpad = (key) => key.x > 18.5;
+
+  const FIRE = [[0, [6, 0, 0]], [0.25, [90, 6, 0]], [0.5, [225, 45, 0]], [0.75, [255, 125, 5]], [1, [255, 215, 90]]];
+  function fire() {
+    return ({ t }, set) => {
+      for (const k of KEYS) {
+        const up = (HEIGHT - k.y) / HEIGHT;
+        const tongue = noise(k.x * 0.55, k.y * 0.6 + t * 2.1, t * 0.7);
+        const flicker = noise(k.x * 1.3 + 40, k.y * 1.1 + t * 3.6, t * 1.4);
+        const breath = 0.12 * Math.sin(t * 0.8 + k.x * 0.3);
+        set(k, ramp(FIRE, clamp(1.12 - up * 1.45 + (tongue - 0.45) * 1.25 + (flicker - 0.5) * 0.45 + breath * up)));
+      }
+    };
+  }
+
+  const AURORA = [[0, [20, 255, 110]], [0.45, [0, 225, 165]], [0.75, [70, 90, 255]], [1, [175, 40, 235]]];
+  function aurora() {
+    return ({ t }, set) => {
+      for (const k of KEYS) {
+        const up = (HEIGHT - k.y) / HEIGHT;
+        const drift = noise(k.x * 0.16, 3, t * 0.12) * 7;
+        const fold = 0.5 + 0.5 * Math.sin(k.x * 0.62 + drift + t * 0.35 + up * 0.9);
+        const ray = 0.65 + 0.35 * noise(k.x * 1.5 + t * 0.5, k.y * 0.2, t * 0.6);
+        const light = Math.pow(fold, 2.2) * ray * (0.55 + 0.45 * noise(k.x * 0.2 + 9, 1, t * 0.2));
+        const hue = clamp(up * 0.75 + (noise(k.x * 0.25, 8, t * 0.1) - 0.35) * 0.6);
+        set(k, add([0, 5, 16], scale(ramp(AURORA, hue), light * 1.25)));
+      }
+    };
+  }
+
+  function rain() {
+    const drops = [];
+    let next = 0, seed = 1, boltAt = 7, boltX = 6;
+    return ({ t, dt }, set) => {
+      next -= dt;
+      while (next <= 0) {
+        drops.push({ x: hash(seed++) * WIDTH, y: -0.5, v: 5.5 + hash(seed++) * 4, tone: hash(seed++) });
+        next += 0.07;
+      }
+      for (const d of drops) d.y += d.v * dt;
+      while (drops.length && drops[0].y > HEIGHT + 6) drops.shift();
+      if (t > boltAt + 1.2) { boltAt = t + 8 + hash(seed++) * 8; boltX = 3 + hash(seed++) * 16; }
+      // One soft glow that fades out, never a strobe.
+      const bolt = t > boltAt ? smooth(0, 0.09, t - boltAt) * Math.exp(-(t - boltAt) * 4) : 0;
+      for (const k of KEYS) {
+        let light = 0, tone = 0;
+        for (const d of drops) {
+          if (Math.abs(d.x - k.x) > k.w / 2 + 0.15) continue;
+          const behind = d.y - k.y;
+          const v = behind < 0 ? smooth(-0.7, 0, behind) : Math.exp(-behind * 1.1);
+          if (v > light) { light = v; tone = d.tone; }
+        }
+        const drop = mixColor([15, 80, 255], [130, 215, 255], light * 0.8 + tone * 0.2);
+        const flash = bolt * Math.exp(-Math.abs(k.x - boltX) * 0.16);
+        set(k, add(add([0, 4, 16], scale(drop, light)), scale([190, 200, 255], flash)));
+      }
+    };
+  }
+
+  const OCEAN = [[0, [0, 8, 45]], [0.45, [0, 55, 130]], [0.72, [0, 160, 175]], [0.9, [90, 235, 215]], [1, [225, 255, 250]]];
+  function ocean() {
+    return ({ t }, set) => {
+      for (const k of KEYS) {
+        const bend = Math.sin(k.y * 0.75 + t * 0.4) * 0.9;
+        const swell = 0.5 + 0.5 * Math.sin(k.x * 0.5 + bend - t * 1.25);
+        const chop = 0.5 + 0.5 * Math.sin(k.x * 1.15 - k.y * 0.9 - t * 1.9);
+        const foam = noise(k.x * 0.9 - t * 0.8, k.y * 0.9, t * 0.5);
+        set(k, ramp(OCEAN, clamp(Math.pow(swell, 1.6) * 0.68 + chop * 0.14 + foam * 0.2)));
+      }
+    };
+  }
+
+  function night() {
+    let from = null, seed = 500, nextAt = 2.5;
+    return ({ t }, set) => {
+      if (!from && t > nextAt) {
+        const right = hash(seed++) > 0.5;
+        from = { t, x: right ? 1 + hash(seed++) * 6 : 21 - hash(seed++) * 6, y: hash(seed++) * 1.5, vx: (right ? 1 : -1) * 13, vy: 3.6 };
+      }
+      if (from && t - from.t > 1.8) { from = null; nextAt = t + 3 + hash(seed++) * 5; }
+      for (const k of KEYS) {
+        const own = hash(k.index * 31 + 7);
+        const twinkle = own > 0.45 ? Math.pow(0.5 + 0.5 * Math.sin(t * (0.5 + own * 1.1) + own * 60), 5) : 0;
+        const star = mixColor([255, 205, 140], [175, 205, 255], hash(k.index * 17 + 3));
+        let c = add(scale([14, 10, 62], 0.55 + 0.45 * noise(k.x * 0.25, k.y * 0.3, t * 0.08)), scale(star, twinkle * 0.85));
+        if (from) {
+          const age = t - from.t, speed = Math.hypot(from.vx, from.vy);
+          const ux = from.vx / speed, uy = from.vy / speed;
+          const dx = k.x - (from.x + from.vx * age), dy = k.y - (from.y + from.vy * age);
+          const along = dx * ux + dy * uy, across = Math.abs(dx * uy - dy * ux);
+          const tail = along > 0 ? Math.exp(-along * 2.5) : Math.exp(along * 0.42);
+          c = add(c, scale([255, 250, 235], tail * smooth(0.95, 0.15, across)));
+        }
+        set(k, c);
+      }
+    };
+  }
+
+  const LAVA = [[0, [28, 0, 48]], [0.4, [120, 0, 95]], [0.62, [255, 20, 75]], [0.85, [255, 90, 10]], [1, [255, 175, 40]]];
+  function lava() {
+    const blobs = Array.from({ length: 6 }, (_, i) => ({ x: 1.5 + i * 3.9, p: hash(i + 80) * 6.3, s: 0.22 + hash(i + 90) * 0.2, r: 1.4 + hash(i + 70) * 0.9 }));
+    return ({ t }, set) => {
+      for (const k of KEYS) {
+        let field = 0;
+        for (const b of blobs) {
+          const bx = b.x + Math.sin(t * b.s * 0.8 + b.p * 2) * 2.1;
+          const by = HEIGHT / 2 + Math.sin(t * b.s * 1.7 + b.p) * 3.2;
+          field += (b.r * b.r) / ((k.x - bx) ** 2 + (k.y - by) ** 2 + 0.7);
+        }
+        set(k, ramp(LAVA, smooth(0.1, 2.1, field)));
+      }
+    };
+  }
+
+  /** Rings leaving each pressed key. Also used on top of another effect. */
+  function rippleLight(key, presses) {
+    let out = [0, 0, 0];
+    for (const p of presses) {
+      if (p.age > 1.7) continue;
+      const radius = p.age * 11;
+      const gap = Math.hypot(key.x - p.key.x, key.y - p.key.y) - radius;
+      const ring = Math.exp(-gap * gap * 0.75) * Math.pow(1 - p.age / 1.7, 1.4);
+      out = add(out, scale(mixColor([190, 240, 255], [0, 120, 255], clamp(p.age * 2.6)), ring));
+    }
+    return out;
+  }
+  function ripple() {
+    return ({ presses }, set) => {
+      for (const k of KEYS) set(k, add([0, 5, 20], rippleLight(k, presses)));
+    };
+  }
+
+  const HEAT = [[0, [0, 10, 40]], [0.25, [0, 90, 190]], [0.5, [0, 210, 120]], [0.75, [255, 170, 0]], [1, [255, 30, 0]]];
+  function heatmap() {
+    const heat = new Float32Array(KEYS.length);
+    const seen = new WeakSet();
+    return ({ dt, presses }, set) => {
+      for (const p of presses) {
+        if (seen.has(p)) continue;
+        seen.add(p);
+        for (const k of KEYS) heat[k.index] += 0.42 * Math.exp(-(((k.x - p.key.x) ** 2 + (k.y - p.key.y) ** 2) * 0.9));
+      }
+      const cool = Math.exp(-dt * 0.16);
+      for (const k of KEYS) {
+        heat[k.index] = Math.min(1.15, heat[k.index]) * cool;
+        set(k, ramp(HEAT, heat[k.index]));
+      }
+    };
+  }
+
+  const TEMPERATURE = [[30, [0, 110, 255]], [50, [0, 215, 150]], [65, [150, 220, 0]], [78, [255, 140, 0]], [90, [255, 15, 0]]];
+  function gauge(keys, value, lo, hi, set) {
+    const filled = ((value - lo) / (hi - lo)) * keys.length;
+    keys.forEach((k, i) => set(k, scale(ramp(TEMPERATURE, value), mix(0.07, 1, clamp(filled - i)))));
+  }
+  function temperature() {
+    return ({ t, params }, set) => {
+      const { cpu, gpu } = params;
+      const hottest = Math.max(cpu, gpu);
+      const alert = hottest >= 85 ? 0.75 + 0.25 * Math.sin(t * 3) : 1;
+      for (const k of KEYS) {
+        const wave = 0.3 + 0.07 * Math.sin(k.x * 0.4 - t * 0.9);
+        set(k, scale(ramp(TEMPERATURE, hottest), wave * alert));
+      }
+      gauge(FUNCTION_KEYS, cpu, 30, 95, set);
+      gauge(DIGIT_KEYS, gpu, 30, 95, set);
+    };
+  }
+
+  const TEMPO = { bleu: [0, 70, 255], blanc: [235, 235, 225], rouge: [255, 12, 0] };
+  function tempo() {
+    return ({ t, params }, set) => {
+      for (const k of KEYS) {
+        const day = isNumpad(k) ? params.tomorrow : params.today;
+        const pulse = day === 'rouge' ? 0.72 + 0.28 * Math.sin(t * 1.5) : 0.9 + 0.06 * Math.sin(t * 0.7 + k.x * 0.35);
+        set(k, scale(TEMPO[day], pulse * (isNumpad(k) ? 0.55 : 0.85)));
+      }
+    };
+  }
+
+  function timer() {
+    return ({ t, params }, set) => {
+      const loop = params.duration + 4;
+      const elapsed = t % loop;
+      const left = clamp(1 - elapsed / params.duration);
+      const done = elapsed > params.duration;
+      const color = ramp([[0, [255, 20, 0]], [0.3, [255, 130, 0]], [0.6, [40, 220, 80]], [1, [0, 200, 120]]], left);
+      const end = done ? 0.5 + 0.5 * Math.sin((elapsed - params.duration) * 4.7 - Math.PI / 2) : 0;
+      for (const k of KEYS) set(k, done ? scale([255, 70, 0], 0.08 + end * 0.85) : scale(color, 0.1));
+      if (!done) FUNCTION_KEYS.forEach((k, i) => set(k, scale(color, mix(0.05, 1, clamp(left * 12 - i)))));
+    };
+  }
+
+  const BARS = [[0, [0, 200, 255]], [0.4, [60, 90, 255]], [0.7, [200, 30, 255]], [1, [255, 40, 110]]];
+  /** Stand-in for the PC sound: a 118 bpm beat. The real program will read the sound card instead. */
+  function fakeSpectrum(t, band) {
+    const beat = (t * 118) / 60;
+    const kick = Math.exp(-(beat % 1) * 5) * Math.exp(-band * 5);
+    const snare = Math.floor(beat) % 2 ? Math.exp(-(beat % 1) * 6) * Math.exp(-((band - 0.45) ** 2) * 16) : 0;
+    const hat = Math.exp(-((beat * 2) % 1) * 7) * smooth(0.6, 1, band) * 0.55;
+    const melody = noise(band * 7, Math.floor(beat * 2) * 1.7, t * 1.5) * 0.75 * (1 - band * 0.35);
+    return clamp(kick + snare * 0.8 + hat + melody * 0.75);
+  }
+  function equalizer() {
+    const level = new Float32Array(23);
+    return ({ t, dt }, set) => {
+      for (let i = 0; i < level.length; i++) level[i] = Math.max(fakeSpectrum(t, i / 22), level[i] - dt * 1.9);
+      for (const k of KEYS) {
+        const up = (5 - k.row + 0.5) / 6;
+        const v = level[Math.min(22, Math.round(k.x))];
+        set(k, add([3, 0, 12], scale(ramp(BARS, up), smooth(up - 0.12, up + 0.06, v))));
+      }
+    };
+  }
+
+  const EFFECTS = [
+    { id: 'feu', name: 'Feu de camp', group: 'ambiance', create: fire, text: 'Des flammes montent de la barre d’espace et s’éteignent vers les touches F.' },
+    { id: 'aurore', name: 'Aurore boréale', group: 'ambiance', create: aurora, text: 'Des voiles verts et violets glissent lentement sur un fond de nuit.' },
+    { id: 'pluie', name: 'Pluie d’orage', group: 'ambiance', create: rain, text: 'Des gouttes tombent de haut en bas. De temps en temps, un éclair doux.' },
+    { id: 'ocean', name: 'Océan', group: 'ambiance', create: ocean, text: 'La houle traverse le clavier, avec un peu d’écume sur les crêtes.' },
+    { id: 'nuit', name: 'Nuit étoilée', group: 'ambiance', create: night, text: 'Les touches scintillent une à une, et une étoile filante passe parfois. Le plus discret du lot.' },
+    { id: 'lave', name: 'Lampe à lave', group: 'ambiance', create: lava, text: 'De grosses bulles roses et orange montent, se rejoignent et se séparent.' },
+    { id: 'ondulation', name: 'Ondulation', group: 'frappe', create: ripple, reactive: true, text: 'Chaque touche enfoncée lance un cercle de lumière, comme un caillou dans l’eau.' },
+    { id: 'chaleur', name: 'Traces de chaleur', group: 'frappe', create: heatmap, reactive: true, text: 'Les touches que tu utilises chauffent du bleu au rouge, puis refroidissent.' },
+    { id: 'temperature', name: 'Température du PC', group: 'utile', create: temperature, text: 'Jauge du processeur sur les touches F, de la carte graphique sur les chiffres. Le reste prend la couleur du plus chaud.' },
+    { id: 'tempo', name: 'Jour Tempo', group: 'utile', create: tempo, text: 'Le clavier prend la couleur EDF du jour, le pavé numérique celle de demain. Le rouge respire pour qu’on le remarque.' },
+    { id: 'minuteur', name: 'Minuteur', group: 'utile', create: timer, text: 'Les touches F s’éteignent une à une jusqu’à la fin, puis tout le clavier pulse en orange.' },
+    { id: 'egaliseur', name: 'Égaliseur', group: 'musique', create: equalizer, text: 'Les graves à gauche, les aigus à droite. Ici, le rythme est simulé ; le vrai programme écoutera le son du PC.' },
+  ];
+
+  root.RazerEffects = { ROWS, COLS, WIDTH, HEIGHT, KEYS, BY_CODE, EFFECTS, rippleLight };
+})(globalThis);
