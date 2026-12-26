@@ -13,6 +13,7 @@ Tray program (.NET 10, WPF window + WinForms icon) that lights a Razer Ornata Ch
 - **The engine thread stays at the Highest priority**: at 100 % CPU a normal thread took up to 440 ms per frame. Measure
   with `tools/Luminator.Play` after touching the engine.
 - **Keys**: Raw Input, only while an effect needs it; never store, log or send a key.
+- **Flashes** (end of the timer, lightning): always under 3 per second, never red, because of photosensitive epilepsy.
 - **No keyboard shortcut** in the program for now (the owner's decision).
 - Tests and trials: set `LUMINATOR_DATA` to a temporary folder so the real settings stay untouched.
 - From the Claude desktop app, writes to `%APPDATA%` and HKCU land in a private copy: start the real program from the

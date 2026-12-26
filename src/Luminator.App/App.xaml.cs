@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Threading;
@@ -23,12 +24,17 @@ public partial class App : Application
     private KeyPressListener listener = null!;
     private TrayIcon tray = null!;
     private MainWindow? window;
-    private DispatcherTimer saveTimer = null!;
+    private DispatcherTimer saveTimer = null!, countdownTimer = null!;
+    private bool timerOver;
     private bool quitting;
 
     public EffectInfo Effect { get; private set; } = null!;
     public bool Paused => settings.Paused;
     public LightingEngine Engine => engine;
+    public int TimerMinutes => Math.Clamp(settings.TimerMinutes, 1, (int)Countdown.Longest.TotalMinutes);
+
+    /// <summary>The running timer. Stays a few seconds after its end, while the keyboard flashes.</summary>
+    public Countdown? Countdown { get; private set; }
 
     /// <summary>The effect, its settings or the pause changed.</summary>
     public event Action? Changed;
@@ -53,7 +59,9 @@ public partial class App : Application
         Effect = EffectCatalog.Get(settings.Effect);
         engine = new LightingEngine(Effect, settings.For(Effect.Id), settings.Paused);
         listener = new KeyPressListener(engine.Press);
-        tray = new TrayIcon(Choose, () => SetPaused(!Paused), OpenWindow, Quit);
+        tray = new TrayIcon(Choose, () => SetPaused(!Paused), SetTimer, OpenWindow, Quit);
+        countdownTimer = new DispatcherTimer(DispatcherPriority.Normal) { Interval = TimeSpan.FromMilliseconds(500) };
+        countdownTimer.Tick += (_, _) => FollowTimer();
         saveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
         saveTimer.Tick += (_, _) => Save();
 
@@ -108,6 +116,49 @@ public partial class App : Application
     {
         settings.Effects[Effect.Id] = changed;
         Refresh();
+    }
+
+    /// <summary>Starts a timer in place of the current one, or stops it.</summary>
+    public void SetTimer(TimeSpan? duration)
+    {
+        if (duration is { } chosen) settings.TimerMinutes = (int)chosen.TotalMinutes;
+        ShowTimer(duration is { } time ? Countdown.Start(time) : null);
+        Refresh();
+    }
+
+    private void ShowTimer(Countdown? countdown)
+    {
+        Countdown = countdown;
+        timerOver = false;
+        engine.SetCountdown(countdown);
+        countdownTimer.IsEnabled = countdown is not null;
+        tray.UpdateTimer(countdown?.Duration, canStop: countdown is not null);
+    }
+
+    private void FollowTimer()
+    {
+        if (Countdown is null) return;
+        long now = Stopwatch.GetTimestamp();
+        var left = Countdown.Remaining(now);
+        if (left > TimeSpan.Zero) { tray.UpdateTimer(left, canStop: true); return; }
+        if (!timerOver)
+        {
+            timerOver = true;
+            if (left < TimeSpan.FromSeconds(-2))
+            {
+                Countdown = Countdown.EndingAt(now);
+                engine.SetCountdown(Countdown);
+            }
+            tray.UpdateTimer(null, canStop: true);
+            tray.SayTimerOver(Countdown.Duration);
+            Changed?.Invoke();
+            return;
+        }
+        if (-left.TotalSeconds > CountdownLight.AlarmSeconds)
+        {
+            ShowTimer(null);
+            Changed?.Invoke();
+        }
     }
 
     public void OnWindowClosed()

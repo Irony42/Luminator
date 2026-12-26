@@ -9,6 +9,7 @@ public sealed class LuminatorSettings
     public string Effect { get; set; } = "ocean";
     public bool Paused { get; set; }
     public bool KnowsTray { get; set; }
+    public int TimerMinutes { get; set; } = 25;
     public Dictionary<string, EffectSettings> Effects { get; set; } = [];
 
     public EffectSettings For(string effectId) => (Effects.GetValueOrDefault(effectId) ?? new EffectSettings()).Clamped();

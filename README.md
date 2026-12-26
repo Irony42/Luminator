@@ -6,8 +6,9 @@ Huit effets : Feu de camp, Aurore boréale, Pluie d’orage, Océan, Nuit étoil
 
 ## Utiliser
 
-- **Clic gauche** sur l’icône : la fenêtre, avec les effets animés, la vitesse, la luminosité, l’ondulation à chaque touche et le démarrage avec Windows.
+- **Clic gauche** sur l’icône : la fenêtre, avec les effets animés, la vitesse, la luminosité, l’ondulation à chaque touche, le minuteur et le démarrage avec Windows.
 - **Clic droit** : changer d’effet, mettre en pause (Synapse reprend le clavier) ou quitter.
+- **Minuteur** : les touches F12 à F1 s’éteignent une à une par-dessus l’effet. À la fin, tout le clavier clignote en blanc pendant 10 secondes et Windows affiche une notification. En pause, il n’y a que la notification. Quitter Luminator arrête le minuteur.
 - Fermer la fenêtre laisse l’effet tourner.
 
 Si Synapse éteint le clavier quand le PC est inactif, il l’éteint aussi avec Luminator. Ce délai se règle dans Synapse.
