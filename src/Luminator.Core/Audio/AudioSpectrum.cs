@@ -22,6 +22,7 @@ public sealed class AudioSpectrum : ISoundSource
     private const double SilenceMs = 150, CheckMs = 2000;
     private const long BufferDuration = 5_000_000; // half a second, in units of 100 ns
 
+    private readonly MMDeviceEnumerator devices = new();
     private readonly MMDevice device;
     private readonly AudioClient client;
     private readonly AudioCaptureClient capture;
@@ -29,13 +30,13 @@ public sealed class AudioSpectrum : ISoundSource
     private readonly int channels;
     private readonly string deviceId;
     private float[] samples = [];
-    private long lastRead = Stopwatch.GetTimestamp(), lastSound, lastCheck;
+    private long lastRead = Stopwatch.GetTimestamp(), lastSound, lastCheck = Stopwatch.GetTimestamp();
 
     private AudioSpectrum()
     {
-        device = DefaultDevice();
         try
         {
+            device = DefaultDevice();
             deviceId = device.ID;
             client = device.AudioClient;
             var format = client.MixFormat;
@@ -49,7 +50,8 @@ public sealed class AudioSpectrum : ISoundSource
         catch
         {
             client?.Dispose();
-            device.Dispose();
+            device?.Dispose();
+            devices.Dispose();
             throw;
         }
     }
@@ -69,17 +71,17 @@ public sealed class AudioSpectrum : ISoundSource
         long now = Stopwatch.GetTimestamp();
         try
         {
-            if (Drain()) lastSound = lastCheck = now;
+            if (Drain()) lastSound = now;
             else if (Stopwatch.GetElapsedTime(lastSound, now).TotalMilliseconds > SilenceMs)
             {
                 // Windows sends no data at all when nothing plays: feed silence so that the bars fall.
                 for (int i = 0; i < SpectrumAnalyzer.Size; i++) analyzer.Add(0);
-                if (Stopwatch.GetElapsedTime(lastCheck, now).TotalMilliseconds > CheckMs)
-                {
-                    lastCheck = now;
-                    using var current = DefaultDevice();
-                    if (current.ID != deviceId) IsAlive = false; // the sound now goes elsewhere
-                }
+            }
+            if (Stopwatch.GetElapsedTime(lastCheck, now).TotalMilliseconds > CheckMs)
+            {
+                lastCheck = now;
+                using var current = DefaultDevice();
+                if (current.ID != deviceId) IsAlive = false; // the sound now goes elsewhere
             }
         }
         catch (Exception) { IsAlive = false; } // output unplugged, or sound service stopped
@@ -89,7 +91,7 @@ public sealed class AudioSpectrum : ISoundSource
 
     public void Dispose()
     {
-        try { client.Dispose(); device.Dispose(); }
+        try { client.Dispose(); device.Dispose(); devices.Dispose(); }
         catch (Exception) { } // the output is already gone
     }
 
@@ -116,9 +118,5 @@ public sealed class AudioSpectrum : ISoundSource
         return any;
     }
 
-    private static MMDevice DefaultDevice()
-    {
-        using var devices = new MMDeviceEnumerator();
-        return devices.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
-    }
+    private MMDevice DefaultDevice() => devices.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
 }

@@ -4,10 +4,12 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Threading;
 using Luminator.Core.Effects;
 using Luminator.Core.Engine;
 using Luminator.Core.Keyboard;
+using Key = Luminator.Core.Keyboard.Key;
 
 namespace Luminator.App;
 
@@ -25,6 +27,7 @@ public partial class MainWindow : Window
     private readonly Key[] typed = [.. KeyLayout.Keys.Where(k => k.Row is > 1 and < 5 && k.X < 15 && k.Legend.Length == 1)];
     private double lastTick, nextKey, problemUntil;
     private bool loading, evenTick;
+    private int shownMinutes;
 
     public MainWindow(App app)
     {
@@ -87,6 +90,7 @@ public partial class MainWindow : Window
         Glow.SetColors(frame, live ? 1 : 0.25);
         Caps.SetColors(frame, live ? 1 : 0.25);
         ShowStatus();
+        ShowTimeLeft();
     }
 
     private void ShowStatus()
@@ -121,6 +125,13 @@ public partial class MainWindow : Window
         RippleBox.IsChecked = settings.Ripple;
         StartupBox.IsChecked = StartupEntry.Enabled;
         PauseButton.Content = app.Paused ? "Reprendre" : "Mettre en pause";
+        bool timing = app.Countdown is not null;
+        TimerMinutes.Visibility = TimerUnit.Visibility = timing ? Visibility.Collapsed : Visibility.Visible;
+        TimerText.Visibility = timing ? Visibility.Visible : Visibility.Collapsed;
+        TimerButton.Content = timing ? "Arrêter" : "Lancer";
+        AutomationProperties.SetName(TimerButton, timing ? "Arrêter le minuteur" : "Lancer le minuteur");
+        if (shownMinutes != app.TimerMinutes) TimerMinutes.Text = $"{shownMinutes = app.TimerMinutes}"; // keep what is being typed
+        ShowTimeLeft();
         foreach (var thumbnail in thumbnails)
         {
             thumbnail.Button.IsChecked = thumbnail.Info.Id == app.Effect.Id;
@@ -141,6 +152,42 @@ public partial class MainWindow : Window
     }
 
     private void OnPauseClick(object sender, RoutedEventArgs e) => app.SetPaused(!app.Paused);
+
+    private void ShowTimeLeft()
+    {
+        if (app.Countdown is null) return;
+        var left = TimeSpan.FromSeconds(Math.Max(0, Math.Ceiling(app.Countdown.Remaining(Stopwatch.GetTimestamp()).TotalSeconds)));
+        string text = left <= TimeSpan.Zero ? "Terminé" : left.TotalHours >= 1 ? $"{(int)left.TotalHours}:{left:mm\\:ss}" : $"{left.Minutes}:{left:ss}";
+        if (TimerText.Text != text) TimerText.Text = text;
+    }
+
+    private void OnTimerClick(object sender, RoutedEventArgs e)
+    {
+        if (app.Countdown is not null) { app.SetTimer(null); return; }
+        int longest = (int)Countdown.Longest.TotalMinutes;
+        if (int.TryParse(TimerMinutes.Text, out int minutes) && minutes >= 1 && minutes <= longest)
+        {
+            problemUntil = 0;
+            app.SetTimer(TimeSpan.FromMinutes(minutes));
+            TimerButton.Focus(); // the box just disappeared
+            return;
+        }
+        SetStatus($"Minuteur : entre un nombre de minutes, de 1 à {longest}.");
+        problemUntil = watch.Elapsed.TotalSeconds + 8;
+        TimerMinutes.Focus();
+        TimerMinutes.SelectAll();
+    }
+
+    /// <summary>Enter starts the timer and moves to this button: a key held down must not press it again.</summary>
+    private void OnTimerButtonKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.IsRepeat && e.Key == System.Windows.Input.Key.Enter) e.Handled = true;
+    }
+
+    private void OnTimerKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == System.Windows.Input.Key.Enter) OnTimerClick(sender, e);
+    }
 
     private void OnStartupClick(object sender, RoutedEventArgs e)
     {

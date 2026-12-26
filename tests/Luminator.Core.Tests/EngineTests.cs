@@ -49,6 +49,21 @@ public class EngineTests
     }
 
     [Fact]
+    public void Timer_reaches_the_keys_and_leaves_them_when_stopped()
+    {
+        var frame = new Vector3[KeyLayout.Keys.Count];
+        int f1 = KeyLayout.Get("F1").Index;
+        using var engine = new LightingEngine(EffectCatalog.Get("ocean"), new(), openKeyboard: () => new FakeKeyboard(), hold: new FakeHold());
+        engine.Start();
+        bool Green() { engine.CopyFrame(frame); return frame[f1] == new Vector3(0, 220, 80); }
+
+        engine.SetCountdown(Countdown.Start(TimeSpan.FromMinutes(5)));
+        Eventually(Green);
+        engine.SetCountdown(null);
+        Eventually(() => !Green());
+    }
+
+    [Fact]
     public void Keyboard_is_opened_again_after_a_failure()
     {
         var opened = new List<FakeKeyboard>();

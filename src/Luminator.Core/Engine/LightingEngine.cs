@@ -31,6 +31,7 @@ public sealed class LightingEngine : IDisposable
 
     private EffectInfo info;
     private EffectSettings settings;
+    private Countdown? countdown;
     private bool paused, renewHold;
     private volatile bool stopping;
     private volatile EngineState state = EngineState.Starting;
@@ -57,6 +58,12 @@ public sealed class LightingEngine : IDisposable
     public void Apply(EffectInfo effect, EffectSettings effectSettings)
     {
         lock (gate) { info = effect; settings = effectSettings; }
+    }
+
+    /// <summary>Shows a timer over the effect, or none.</summary>
+    public void SetCountdown(Countdown? value)
+    {
+        lock (gate) countdown = value;
     }
 
     public void SetPaused(bool value)
@@ -126,6 +133,7 @@ public sealed class LightingEngine : IDisposable
                     renew = renewHold;
                     renewHold = false;
                     composer.Switch(info, settings);
+                    composer.Countdown = countdown;
                 }
 
                 if (isPaused)

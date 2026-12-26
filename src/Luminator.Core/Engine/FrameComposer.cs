@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Numerics;
 using Luminator.Core.Effects;
 using Luminator.Core.Keyboard;
@@ -36,6 +37,7 @@ public sealed class FrameComposer
 
     public EffectInfo Info { get; private set; }
     public EffectSettings Settings { get; set; }
+    public Countdown? Countdown { get; set; }
 
     /// <summary>Last colours, one per key, 0 to 255.</summary>
     public ReadOnlySpan<Vector3> Colors => output;
@@ -71,6 +73,7 @@ public sealed class FrameComposer
             c = Vector3.Clamp(c * (float)Settings.Light, Vector3.Zero, new Vector3(255));
             output[key.Index] = blend < 1 ? Vector3.Lerp(fadeFrom[key.Index], c, blend) : c;
         }
+        if (Countdown is not null) CountdownLight.Draw(Countdown, Stopwatch.GetTimestamp(), Settings.Light, output);
     }
 }
 
