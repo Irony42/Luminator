@@ -163,13 +163,30 @@
 
   const OCEAN = [[0, [0, 8, 45]], [0.45, [0, 55, 130]], [0.72, [0, 160, 175]], [0.9, [90, 235, 215]], [1, [225, 255, 250]]];
   function ocean() {
-    return ({ t }, set) => {
+    const waves = [];
+    let seed = 900, next = 0;
+    // Every wave has its own size, slant and speed. Big ones are wider and a little faster.
+    const wave = (x) => {
+      const size = 0.25 + 0.75 * hash(seed++) ** 1.3;
+      return { x, size, speed: 1.9 + size * 0.8 + hash(seed++) * 0.4, slant: (hash(seed++) - 0.5) * 0.7, phase: hash(seed++) * 6.3 };
+    };
+    const gap = () => 1 + 4.2 * hash(seed++) ** 1.4; // seconds
+    for (let x = WIDTH; x > -6; x -= gap() * 2.5) waves.push(wave(x));
+    return ({ t, dt }, set) => {
+      next -= dt;
+      if (next <= 0) { waves.push(wave(-7)); next += gap(); }
+      for (const w of waves) w.x += w.speed * dt;
+      for (let i = waves.length - 1; i >= 0; i--) if (waves[i].x > WIDTH + 12) waves.splice(i, 1);
       for (const k of KEYS) {
-        const bend = Math.sin(k.y * 0.75 + t * 0.4) * 0.9;
-        const swell = 0.5 + 0.5 * Math.sin(k.x * 0.5 + bend - t * 1.25);
+        let calm = 1;
+        for (const w of waves) {
+          const ahead = k.x - w.x - k.y * w.slant - Math.sin(k.y * 0.75 + t * 0.4 + w.phase) * 0.8;
+          const width = ahead > 0 ? 1.1 + w.size * 0.7 : 1.8 + w.size * 2.4; // steep front, long back
+          calm *= 1 - w.size * Math.exp(-((ahead / width) ** 2));
+        }
         const chop = 0.5 + 0.5 * Math.sin(k.x * 1.15 - k.y * 0.9 - t * 1.9);
         const foam = noise(k.x * 0.9 - t * 0.8, k.y * 0.9, t * 0.5);
-        set(k, ramp(OCEAN, clamp(Math.pow(swell, 1.6) * 0.68 + chop * 0.14 + foam * 0.2)));
+        set(k, ramp(OCEAN, clamp((1 - calm) * 0.74 + chop * 0.12 + foam * 0.2)));
       }
     };
   }

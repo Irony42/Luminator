@@ -93,16 +93,46 @@ internal sealed class Ocean : IEffect
     private static readonly (double, Vector3)[] Water =
         [(0, Rgb(0, 8, 45)), (0.45, Rgb(0, 55, 130)), (0.72, Rgb(0, 160, 175)), (0.9, Rgb(90, 235, 215)), (1, Rgb(225, 255, 250))];
 
+    private sealed class Wave { public double X, Size, Speed, Slant, Phase; }
+
+    private readonly List<Wave> waves = [];
+    private long seed = 900;
+    private double next;
+
+    public Ocean()
+    {
+        for (double x = KeyLayout.Width; x > -6; x -= Gap() * 2.5) waves.Add(NewWave(x));
+    }
+
+    // Every wave has its own size, slant and speed. Big ones are wider and a little faster.
+    private Wave NewWave(double x)
+    {
+        double size = 0.25 + 0.75 * Math.Pow(Hash(seed++), 1.3);
+        return new Wave { X = x, Size = size, Speed = 1.9 + size * 0.8 + Hash(seed++) * 0.4, Slant = (Hash(seed++) - 0.5) * 0.7, Phase = Hash(seed++) * 6.3 };
+    }
+
+    private double Gap() => 1 + 4.2 * Math.Pow(Hash(seed++), 1.4); // seconds
+
     public void Render(in FrameInput frame, Span<Vector3> colors)
     {
         double t = frame.Time;
+        next -= frame.Delta;
+        if (next <= 0) { waves.Add(NewWave(-7)); next += Gap(); }
+        foreach (var w in waves) w.X += w.Speed * frame.Delta;
+        waves.RemoveAll(w => w.X > KeyLayout.Width + 12);
+
         foreach (var k in KeyLayout.Keys)
         {
-            double bend = Math.Sin(k.Y * 0.75 + t * 0.4) * 0.9;
-            double swell = 0.5 + 0.5 * Math.Sin(k.X * 0.5 + bend - t * 1.25);
+            double calm = 1;
+            foreach (var w in waves)
+            {
+                double ahead = k.X - w.X - k.Y * w.Slant - Math.Sin(k.Y * 0.75 + t * 0.4 + w.Phase) * 0.8;
+                double part = ahead / (ahead > 0 ? 1.1 + w.Size * 0.7 : 1.8 + w.Size * 2.4); // steep front, long back
+                calm *= 1 - w.Size * Math.Exp(-part * part);
+            }
             double chop = 0.5 + 0.5 * Math.Sin(k.X * 1.15 - k.Y * 0.9 - t * 1.9);
             double foam = Noise(k.X * 0.9 - t * 0.8, k.Y * 0.9, t * 0.5);
-            colors[k.Index] = Ramp(Water, Clamp(Math.Pow(swell, 1.6) * 0.68 + chop * 0.14 + foam * 0.2));
+            colors[k.Index] = Ramp(Water, Clamp((1 - calm) * 0.74 + chop * 0.12 + foam * 0.2));
         }
     }
 }
