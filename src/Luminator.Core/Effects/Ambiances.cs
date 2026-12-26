@@ -50,6 +50,7 @@ internal sealed class Rain : IEffect
 
     private readonly List<Drop> drops = [];
     private double next, boltAt = 3, boltX = 6;
+    private bool twice;
     private long seed = 1;
 
     public void Render(in FrameInput frame, Span<Vector3> colors)
@@ -65,9 +66,10 @@ internal sealed class Rain : IEffect
         while (drops.Count > 0 && drops[0].Y > KeyLayout.Height + 6) drops.RemoveAt(0);
 
         // Like real ones: often close together, sometimes a long wait. About 5 s apart.
-        if (t > boltAt + 1.2) { boltAt = t + 0.5 + Math.Min(9, -Math.Log(1 - Hash(seed++)) * 3); boltX = 3 + Hash(seed++) * 16; }
-        // One soft glow that fades out, never a strobe.
-        double bolt = t > boltAt ? Smooth(0, 0.09, t - boltAt) * Math.Exp(-(t - boltAt) * 4) : 0;
+        if (t > boltAt + 1.2) { boltAt = t + 0.5 + Math.Min(9, -Math.Log(1 - Hash(seed++)) * 3); boltX = 3 + Hash(seed++) * 16; twice = Hash(seed++) < 1.0 / 12; }
+        // A soft glow that fades out, now and then a second one right after: never a strobe.
+        double bolt = Math.Max(Flash(t - boltAt), twice ? Flash(t - boltAt - 0.32) : 0);
+        static double Flash(double age) => age > 0 ? Smooth(0, 0.09, age) * Math.Exp(-age * 4) : 0;
 
         foreach (var k in KeyLayout.Keys)
         {

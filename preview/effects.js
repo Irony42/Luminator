@@ -133,7 +133,8 @@
 
   function rain() {
     const drops = [];
-    let next = 0, seed = 1, boltAt = 3, boltX = 6;
+    let next = 0, seed = 1, boltAt = 3, boltX = 6, double = false;
+    const flashAt = (age) => (age > 0 ? smooth(0, 0.09, age) * Math.exp(-age * 4) : 0);
     return ({ t, dt }, set) => {
       next -= dt;
       while (next <= 0) {
@@ -142,9 +143,9 @@
       }
       for (const d of drops) d.y += d.v * dt;
       while (drops.length && drops[0].y > HEIGHT + 6) drops.shift();
-      if (t > boltAt + 1.2) { boltAt = t + 0.5 + Math.min(9, -Math.log(1 - hash(seed++)) * 3); boltX = 3 + hash(seed++) * 16; }
-      // One soft glow that fades out, never a strobe.
-      const bolt = t > boltAt ? smooth(0, 0.09, t - boltAt) * Math.exp(-(t - boltAt) * 4) : 0;
+      if (t > boltAt + 1.2) { boltAt = t + 0.5 + Math.min(9, -Math.log(1 - hash(seed++)) * 3); boltX = 3 + hash(seed++) * 16; double = hash(seed++) < 1 / 12; }
+      // A soft glow that fades out, now and then a second one right after: never a strobe.
+      const bolt = Math.max(flashAt(t - boltAt), double ? flashAt(t - boltAt - 0.32) : 0);
       for (const k of KEYS) {
         let light = 0, tone = 0;
         for (const d of drops) {
