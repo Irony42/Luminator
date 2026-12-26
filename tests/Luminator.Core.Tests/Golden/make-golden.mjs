@@ -4,7 +4,7 @@ import { writeFileSync } from 'node:fs';
 import '../../../preview/effects.js';
 
 const { EFFECTS, KEYS, BY_CODE } = globalThis.Luminator;
-const FPS = 60, FRAMES = 1300, KEPT = [0, 1, 45, 300, 460, 1299]; // 460 falls in the first lightning of the rain
+const FPS = 60, FRAMES = 1300, KEPT = [0, 1, 45, 190, 300, 1299]; // 190 falls in the first lightning of the rain
 const TYPED = { 30: 'KeyA', 42: 'Space', 280: 'KeyJ', 290: 'Enter', 455: 'Numpad5', 1290: 'KeyA' };
 const wanted = ['feu', 'aurore', 'pluie', 'ocean', 'nuit', 'lave', 'chaleur', 'egaliseur'];
 

@@ -1,4 +1,4 @@
-// Minimal static server for local preview: node dev/serve.mjs [port]
+// Minimal static server for local preview: node preview/serve.mjs [port]
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { join, normalize, extname } from 'node:path';

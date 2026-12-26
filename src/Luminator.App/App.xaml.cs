@@ -24,6 +24,7 @@ public partial class App : Application
     private TrayIcon tray = null!;
     private MainWindow? window;
     private DispatcherTimer saveTimer = null!;
+    private bool quitting;
 
     public EffectInfo Effect { get; private set; } = null!;
     public bool Paused => settings.Paused;
@@ -52,7 +53,7 @@ public partial class App : Application
         Effect = EffectCatalog.Get(settings.Effect);
         engine = new LightingEngine(Effect, settings.For(Effect.Id), settings.Paused);
         listener = new KeyPressListener(engine.Press);
-        tray = new TrayIcon(Choose, () => SetPaused(!Paused), OpenWindow, Shutdown);
+        tray = new TrayIcon(Choose, () => SetPaused(!Paused), OpenWindow, Quit);
         saveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
         saveTimer.Tick += (_, _) => Save();
 
@@ -62,8 +63,15 @@ public partial class App : Application
         StartupEntry.Refresh();
 
         Refresh();
+        saveTimer.Stop(); // nothing changed yet
         engine.Start();
         if (!e.Args.Contains(HiddenOption)) OpenWindow();
+    }
+
+    protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
+    {
+        quitting = true;
+        base.OnSessionEnding(e);
     }
 
     protected override void OnExit(ExitEventArgs e)
@@ -105,10 +113,16 @@ public partial class App : Application
     public void OnWindowClosed()
     {
         window = null;
-        if (settings.KnowsTray) return;
+        if (quitting || settings.KnowsTray) return;
         settings.KnowsTray = true;
         Save();
         tray.SayStillRunning();
+    }
+
+    private void Quit()
+    {
+        quitting = true;
+        Shutdown();
     }
 
     private void Refresh()

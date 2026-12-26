@@ -6,7 +6,8 @@ namespace Luminator.Core.Audio;
 /// <remarks>The scale follows the loudest recent band, so the bars look the same at any volume.</remarks>
 public sealed class SpectrumAnalyzer(int sampleRate)
 {
-    private const int Power = 11, Size = 1 << Power; // 43 ms at 48 kHz
+    private const int Power = 11;
+    public const int Size = 1 << Power; // 43 ms at 48 kHz
     private const double Lowest = 45, Highest = 14_000;
     private const double RangeDb = 36, QuietDb = -62, FallDbPerSecond = 4;
 
@@ -17,7 +18,7 @@ public sealed class SpectrumAnalyzer(int sampleRate)
 
     public void Add(float sample)
     {
-        ring[position] = sample;
+        ring[position] = float.IsFinite(sample) ? sample : 0; // one bad value would spoil every later frame
         position = (position + 1) % Size;
     }
 

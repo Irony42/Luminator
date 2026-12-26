@@ -28,13 +28,22 @@ public sealed class SettingsStore(string folder)
 
     public LuminatorSettings Load()
     {
-        try
+        for (int attempt = 1; ; attempt++)
         {
-            var settings = JsonSerializer.Deserialize<LuminatorSettings>(File.ReadAllText(FilePath), Options) ?? new LuminatorSettings();
-            settings.Effects ??= []; // "Effects": null in the file
-            return settings;
+            try
+            {
+                var settings = JsonSerializer.Deserialize<LuminatorSettings>(File.ReadAllText(FilePath), Options) ?? new LuminatorSettings();
+                settings.Effects ??= []; // "Effects": null in the file
+                return settings;
+            }
+            catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException or JsonException) { return new LuminatorSettings(); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // An antivirus or a backup may hold the file for a moment when Windows starts.
+                if (attempt == 5) return new LuminatorSettings();
+                Thread.Sleep(100);
+            }
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { return new LuminatorSettings(); }
     }
 
     /// <summary>Writes a temporary file first, so a power cut never leaves half a file.</summary>

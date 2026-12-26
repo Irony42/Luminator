@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.Numerics;
 using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Threading;
 using Luminator.Core.Effects;
@@ -21,7 +23,7 @@ public partial class MainWindow : Window
     private readonly Vector3[] frame = new Vector3[KeyLayout.Keys.Count];
     private readonly float[] spectrum = new float[EffectCatalog.SpectrumSize];
     private readonly Key[] typed = [.. KeyLayout.Keys.Where(k => k.Row is > 1 and < 5 && k.X < 15 && k.Legend.Length == 1)];
-    private double lastTick, nextKey;
+    private double lastTick, nextKey, problemUntil;
     private bool loading, evenTick;
 
     public MainWindow(App app)
@@ -41,9 +43,7 @@ public partial class MainWindow : Window
             app.OnWindowClosed();
         };
 
-        // The taller part of the thumbnails must stay reachable on a small screen.
-        MaxHeight = SystemParameters.WorkArea.Height;
-        Height = Math.Min(Height, MaxHeight);
+        Height = Math.Min(Height, SystemParameters.WorkArea.Height);
         ShowCurrent();
     }
 
@@ -51,7 +51,7 @@ public partial class MainWindow : Window
     {
         var view = new KeyboardView { Look = KeyboardLook.Thumbnail };
         var button = new RadioButton { Style = (Style)Resources["Thumbnail"], Content = view, Tag = info.Name, GroupName = "effects", Margin = new Thickness(4, 0, 4, 18) };
-        System.Windows.Automation.AutomationProperties.SetName(button, info.Name);
+        AutomationProperties.SetName(button, info.Name);
         button.Checked += (_, _) => { if (!loading) app.Choose(info); };
         button.Click += (_, _) => { if (app.Paused) app.Choose(info); }; // the current effect, already checked
         var composer = new FrameComposer(info, app.SettingsOf(info));
@@ -91,13 +91,21 @@ public partial class MainWindow : Window
 
     private void ShowStatus()
     {
-        string text = app.Paused ? "En pause : Synapse a repris le clavier." : app.Engine.State switch
+        if (watch.Elapsed.TotalSeconds < problemUntil) return;
+        SetStatus(app.Paused ? "En pause : Synapse a repris le clavier." : app.Engine.State switch
         {
             EngineState.Running => "Sur ton clavier en ce moment.",
             EngineState.KeyboardMissing => "Clavier introuvable. Vérifie son câble USB.",
             _ => "",
-        };
-        if (Status.Text != text) Status.Text = text;
+        });
+    }
+
+    private void SetStatus(string text)
+    {
+        if (Status.Text == text) return;
+        Status.Text = text;
+        // Screen readers only speak the new text when told about it.
+        UIElementAutomationPeer.CreatePeerForElement(Status)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
     }
 
     private void ShowCurrent()
@@ -137,10 +145,11 @@ public partial class MainWindow : Window
     private void OnStartupClick(object sender, RoutedEventArgs e)
     {
         try { StartupEntry.Enabled = StartupBox.IsChecked == true; }
-        catch (Exception error) when (error is UnauthorizedAccessException or System.IO.IOException)
+        catch (Exception error) when (error is UnauthorizedAccessException or System.Security.SecurityException or System.IO.IOException)
         {
             StartupBox.IsChecked = StartupEntry.Enabled;
-            Status.Text = "Windows a refusé de changer le démarrage automatique.";
+            SetStatus("Windows a refusé de changer le démarrage automatique.");
+            problemUntil = watch.Elapsed.TotalSeconds + 8;
         }
     }
 }

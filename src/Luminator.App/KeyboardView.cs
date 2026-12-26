@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Numerics;
 using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
 using System.Windows.Media;
 using Luminator.Core.Keyboard;
 
@@ -43,6 +45,14 @@ public sealed class KeyboardView : FrameworkElement
         }
         // LEDs look brighter than the same value on a screen.
         static byte Lift(double v) => (byte)Math.Round(255 * Math.Pow(Math.Clamp(v, 0, 255) / 255, 0.72));
+    }
+
+    protected override AutomationPeer? OnCreateAutomationPeer() =>
+        AutomationProperties.GetName(this).Length > 0 ? new PicturePeer(this) : null;
+
+    private sealed class PicturePeer(KeyboardView view) : FrameworkElementAutomationPeer(view)
+    {
+        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Image;
     }
 
     protected override Size MeasureOverride(Size available)

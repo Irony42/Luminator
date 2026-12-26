@@ -8,10 +8,12 @@ Tray program (.NET 10, WPF window + WinForms icon) that lights a Razer Ornata Ch
   empty SDK session only to make Synapse stop drawing.
 - **USB**: write volatile colour frames only, nothing that is stored in the keyboard. OpenRazer is GPL: use its protocol
   facts, never its code.
+- **One report at a time**: the keyboard needs about 1 ms per report. `OrnataUsb.Send` waits for its answer; sending the
+  seven reports of a frame in a row makes the picture jerk, without any error.
 - **The engine thread stays at the Highest priority**: at 100 % CPU a normal thread took up to 440 ms per frame. Measure
   with `tools/Luminator.Play` after touching the engine.
 - **Keys**: Raw Input, only while an effect needs it; never store, log or send a key.
-- **No keyboard shortcut** in the program for now (Pierre's decision).
+- **No keyboard shortcut** in the program for now (the owner's decision).
 - Tests and trials: set `LUMINATOR_DATA` to a temporary folder so the real settings stay untouched.
 - From the Claude desktop app, writes to `%APPDATA%` and HKCU land in a private copy: start the real program from the
   user's terminal.

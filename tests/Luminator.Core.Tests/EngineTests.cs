@@ -131,6 +131,59 @@ public class EngineTests
         }
     }
 
+    private sealed class FakeSound(bool alive) : ISoundSource
+    {
+        public volatile int Reads;
+        public volatile bool Fails, Disposed;
+        public bool IsAlive => alive;
+        public void Read(float[] levels) { if (Fails) throw new InvalidOperationException(); Reads++; levels.AsSpan().Fill(1); }
+        public void Dispose() => Disposed = true;
+    }
+
+    [Fact]
+    public void Sound_is_opened_for_the_equalizer_only_and_survives_errors()
+    {
+        var opened = new List<FakeSound>();
+        var keyboard = new FakeKeyboard();
+        using var engine = new LightingEngine(EffectCatalog.Get("ocean"), new(), openKeyboard: () => keyboard, hold: new FakeHold(),
+            openSound: () => { opened.Add(new(alive: true)); return opened[^1]; });
+        engine.Start();
+        Eventually(() => keyboard.Frames > 5);
+        Assert.Empty(opened);
+
+        engine.Apply(EffectCatalog.Get("egaliseur"), new());
+        Eventually(() => opened.Count == 1 && opened[0].Reads > 3);
+        opened[0].Fails = true;
+        Eventually(() => opened.Count == 2 && opened[1].Reads > 3);
+        Assert.True(opened[0].Disposed);
+
+        engine.Apply(EffectCatalog.Get("ocean"), new());
+        Eventually(() => opened[1].Disposed);
+    }
+
+    [Fact]
+    public void Missing_or_dead_sound_does_not_stop_the_frames()
+    {
+        foreach (Func<ISoundSource?> open in new Func<ISoundSource?>[] { () => null, () => new FakeSound(alive: false), () => throw new UnauthorizedAccessException() })
+        {
+            var keyboard = new FakeKeyboard();
+            using var engine = new LightingEngine(EffectCatalog.Get("egaliseur"), new(), openKeyboard: () => keyboard, hold: new FakeHold(), openSound: open);
+            engine.Start();
+            Eventually(() => keyboard.Frames > 5);
+        }
+    }
+
+    [Fact]
+    public void One_bad_sample_does_not_spoil_the_spectrum()
+    {
+        var levels = new float[EffectCatalog.SpectrumSize];
+        var analyzer = new SpectrumAnalyzer(48_000);
+        analyzer.Add(float.NaN);
+        analyzer.Add(float.PositiveInfinity);
+        analyzer.Read(levels, 1 / 60.0);
+        Assert.All(levels, v => Assert.True(float.IsFinite(v)));
+    }
+
     [Fact]
     public void Silence_leaves_the_bars_down()
     {

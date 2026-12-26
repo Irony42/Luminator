@@ -34,7 +34,7 @@ public static class EffectCatalog
         new("pluie", "Pluie d’orage", "Des gouttes tombent de haut en bas. De temps en temps, un éclair doux.", () => new Rain()),
         new("ocean", "Océan", "La houle traverse le clavier, avec un peu d’écume sur les crêtes.", () => new Ocean()),
         new("nuit", "Nuit étoilée", "Les touches scintillent une à une, et une étoile filante passe parfois.", () => new Night()),
-        new("lave", "Lampe à lave", "De grosses bulles roses et orange montent, se rejoignent et se séparent.", () => new Lava()),
+        new("lave", "Lampe à lave", "De grosses bulles rouges et orange montent, se rejoignent et se séparent.", () => new Lava()),
         new("chaleur", "Traces de chaleur", "Les touches que tu utilises chauffent du bleu au rouge, puis refroidissent.", () => new HeatMap(), UsesKeys: true),
         new("egaliseur", "Égaliseur", "Les graves à gauche, les aigus à droite, au rythme du son du PC.", () => new Equalizer(), UsesSound: true),
     ];

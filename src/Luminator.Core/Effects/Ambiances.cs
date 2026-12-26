@@ -7,7 +7,7 @@ namespace Luminator.Core.Effects;
 internal sealed class Fire : IEffect
 {
     private static readonly (double, Vector3)[] Flames =
-        [(0, Rgb(6, 0, 0)), (0.25, Rgb(90, 6, 0)), (0.5, Rgb(225, 45, 0)), (0.75, Rgb(255, 125, 5)), (1, Rgb(255, 215, 90))];
+        [(0, Rgb(6, 0, 0)), (0.25, Rgb(90, 6, 0)), (0.5, Rgb(225, 38, 0)), (0.75, Rgb(255, 85, 0)), (1, Rgb(255, 140, 8))];
 
     public void Render(in FrameInput frame, Span<Vector3> colors)
     {
@@ -49,7 +49,7 @@ internal sealed class Rain : IEffect
     private sealed class Drop { public double X, Y, Speed, Tone; }
 
     private readonly List<Drop> drops = [];
-    private double next, boltAt = 7, boltX = 6;
+    private double next, boltAt = 3, boltX = 6;
     private long seed = 1;
 
     public void Render(in FrameInput frame, Span<Vector3> colors)
@@ -64,7 +64,8 @@ internal sealed class Rain : IEffect
         foreach (var d in drops) d.Y += d.Speed * frame.Delta;
         while (drops.Count > 0 && drops[0].Y > KeyLayout.Height + 6) drops.RemoveAt(0);
 
-        if (t > boltAt + 1.2) { boltAt = t + 8 + Hash(seed++) * 8; boltX = 3 + Hash(seed++) * 16; }
+        // Like real ones: often close together, sometimes a long wait. About 5 s apart.
+        if (t > boltAt + 1.2) { boltAt = t + 0.5 + Math.Min(9, -Math.Log(1 - Hash(seed++)) * 3); boltX = 3 + Hash(seed++) * 16; }
         // One soft glow that fades out, never a strobe.
         double bolt = t > boltAt ? Smooth(0, 0.09, t - boltAt) * Math.Exp(-(t - boltAt) * 4) : 0;
 
@@ -146,7 +147,7 @@ internal sealed class Night : IEffect
 internal sealed class Lava : IEffect
 {
     private static readonly (double, Vector3)[] Wax =
-        [(0, Rgb(28, 0, 48)), (0.4, Rgb(120, 0, 95)), (0.62, Rgb(255, 20, 75)), (0.85, Rgb(255, 90, 10)), (1, Rgb(255, 175, 40))];
+        [(0, Rgb(5, 0, 26)), (0.35, Rgb(26, 0, 58)), (0.6, Rgb(225, 12, 45)), (0.82, Rgb(255, 65, 5)), (1, Rgb(255, 135, 15))];
 
     private readonly (double X, double Phase, double Speed, double Radius)[] blobs =
         [.. Enumerable.Range(0, 6).Select(i => (1.5 + i * 3.9, Hash(i + 80) * 6.3, 0.22 + Hash(i + 90) * 0.2, 1.4 + Hash(i + 70) * 0.9))];
@@ -163,7 +164,7 @@ internal sealed class Lava : IEffect
                 double dy = k.Y - (KeyLayout.Height / 2 + Math.Sin(t * b.Speed * 1.7 + b.Phase) * 3.2);
                 field += b.Radius * b.Radius / (dx * dx + dy * dy + 0.7);
             }
-            colors[k.Index] = Ramp(Wax, Smooth(0.1, 2.1, field));
+            colors[k.Index] = Ramp(Wax, Smooth(0.35, 2.1, field));
         }
     }
 }

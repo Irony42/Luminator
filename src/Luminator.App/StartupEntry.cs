@@ -1,3 +1,5 @@
+using System.IO;
+using System.Security;
 using Microsoft.Win32;
 
 namespace Luminator.App;
@@ -23,6 +25,14 @@ internal static class StartupEntry
         }
     }
 
-    /// <summary>Follows the program when its folder moved.</summary>
-    public static void Refresh() { if (Enabled) Enabled = true; }
+    /// <summary>Follows the program when its folder moved. A second copy never takes the place of the first.</summary>
+    public static void Refresh()
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(RunKey);
+            if (key?.GetValue(Name) is string command && !File.Exists(command.Split('"').ElementAtOrDefault(1))) Enabled = true;
+        }
+        catch (Exception e) when (e is UnauthorizedAccessException or SecurityException or IOException) { }
+    }
 }

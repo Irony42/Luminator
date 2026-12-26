@@ -13,7 +13,7 @@ public enum EngineState { Starting, Running, KeyboardMissing, Paused }
 /// <summary>Draws the current effect and sends it to the keyboard, on its own thread.</summary>
 /// <remarks>
 /// The thread runs above the normal priority: with the processor at 100 %, a normal thread took up to
-/// 440 ms to send a frame, this one takes 2 ms. It only works about 2 ms per frame.
+/// 440 ms to send a frame. It is idle most of the time: it waits for the keyboard.
 /// </remarks>
 public sealed class LightingEngine : IDisposable
 {
@@ -92,6 +92,20 @@ public sealed class LightingEngine : IDisposable
 
     private void Run()
     {
+        while (!stopping)
+        {
+            // Nothing that goes wrong with a frame may end the program: start again in a moment.
+            try { Play(); }
+            catch (Exception)
+            {
+                state = EngineState.KeyboardMissing;
+                wakeUp.WaitOne(Retry);
+            }
+        }
+    }
+
+    private void Play()
+    {
         IKeyboard? keyboard = null;
         ISoundSource? sound = null;
         long soundRetryAt = 0;
@@ -137,7 +151,8 @@ public sealed class LightingEngine : IDisposable
                 if (!composer.Info.UsesSound || sound is { IsAlive: false }) CloseSound(ref sound);
                 if (composer.Info.UsesSound && sound is null && Stopwatch.GetTimestamp() >= soundRetryAt)
                 {
-                    sound = openSound();
+                    try { sound = openSound(); }
+                    catch (Exception) { sound = null; } // the light goes on without sound
                     soundRetryAt = Stopwatch.GetTimestamp() + (long)(Retry.TotalSeconds * Stopwatch.Frequency);
                 }
                 if (sound is null) Array.Clear(spectrum); else sound.Read(spectrum);

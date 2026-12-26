@@ -27,7 +27,7 @@
                 <Setter TargetName="Frame" Property="BorderBrush" Value="#EFEDF0" />
               </Trigger>
               <Trigger Property="IsKeyboardFocused" Value="True">
-                <Setter TargetName="Frame" Property="Background" Value="#434147" />
+                <Setter TargetName="Frame" Property="Background" Value="#8F8B96" />
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
