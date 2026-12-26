@@ -331,5 +331,5 @@
     { id: 'egaliseur', name: 'Égaliseur', group: 'musique', create: equalizer, text: 'Les graves à gauche, les aigus à droite. Ici, le rythme est simulé ; le vrai programme écoutera le son du PC.' },
   ];
 
-  root.RazerEffects = { ROWS, COLS, WIDTH, HEIGHT, KEYS, BY_CODE, EFFECTS, rippleLight };
+  root.Luminator = { ROWS, COLS, WIDTH, HEIGHT, KEYS, BY_CODE, EFFECTS, rippleLight };
 })(globalThis);

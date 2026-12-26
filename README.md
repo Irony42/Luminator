@@ -1,15 +1,19 @@
-# Effets lumineux pour Razer Ornata Chroma
+# Luminator
 
-Des effets lumineux faits maison pour un clavier Razer Ornata Chroma (AZERTY), joués par le SDK Chroma de Razer. Synapse 4 doit être installé.
+Des effets lumineux faits maison pour le clavier Razer Ornata Chroma (AZERTY).
 
-Effets retenus : Feu de camp, Aurore boréale, Pluie d’orage, Océan, Nuit étoilée, Lampe à lave, Traces de chaleur, Égaliseur.
+**État : en chantier.** La page d’aperçu fonctionne. L’envoi au vrai clavier est encore à l’étude : avec le SDK Chroma 4.0.1, les images sont acceptées mais le clavier reste noir.
+
+Effets prévus dans le programme : Feu de camp, Aurore boréale, Pluie d’orage, Océan, Nuit étoilée, Lampe à lave, Traces de chaleur, Égaliseur.
+
+## Essayer l’aperçu
+
+Avec Node.js : `node dev/serve.mjs`, puis http://localhost:8791. La page montre un clavier simulé : clique sur un effet pour le voir en grand, et tape au clavier pour essayer ceux qui réagissent à la frappe.
 
 ## Contenu
 
 - `effects.js` : le plan des touches et le calcul des couleurs, sans lien avec l’écran ni avec Razer.
-- `index.html` : la page d’aperçu, avec un clavier simulé. `node dev/serve.mjs`, puis http://localhost:8791.
-- `dev/play.mjs` : joue un effet sur le vrai clavier. `node dev/play.mjs ocean 60` pour une minute d’Océan ; `Ctrl+C` rend la main à Synapse.
+- `index.html` : la page d’aperçu.
+- `dev/play.mjs` : envoie un effet au clavier par le SDK Chroma (Windows, Synapse 4). `node dev/play.mjs ocean 60` pour une minute d’Océan ; `Ctrl+C` rend la main à Synapse.
 
-## À savoir
-
-Le SDK s’utilise par sa DLL (`RzChromaSDK64.dll`). L’interface REST de Razer répond, mais chaque image est refusée avec le code 126 (constaté avec le SDK 3.39, le 26/12/2026).
+Projet personnel, sans lien avec Razer.

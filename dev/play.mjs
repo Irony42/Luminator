@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import '../effects.js';
 
-const { EFFECTS, ROWS, COLS } = globalThis.RazerEffects;
+const { EFFECTS, ROWS, COLS } = globalThis.Luminator;
 const TICK = 25; // Windows rounds timers up to 15.6 ms steps: 25 gives about 32 frames a second
 const [id, seconds = '60'] = process.argv.slice(2);
 const effect = EFFECTS.find((e) => e.id === id);

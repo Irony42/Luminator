@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Effets lumineux pour l’Ornata Chroma</title>
+<title>Luminator, effets lumineux pour l’Ornata Chroma</title>
 <style>
   :root {
     color-scheme: dark;
@@ -80,7 +80,7 @@
 </head>
 <body>
 <main>
-  <h1>Effets lumineux pour ton Razer Ornata Chroma</h1>
+  <h1>Luminator, effets lumineux pour le Razer Ornata Chroma</h1>
 
   <section class="stage" aria-label="Clavier simulé">
     <canvas id="big" tabindex="0" role="img" aria-label="Clavier simulé. Tape au clavier ou clique sur une touche."></canvas>
@@ -111,14 +111,14 @@
 <script>
 (() => {
   'use strict';
-  const { KEYS, BY_CODE, EFFECTS, WIDTH, HEIGHT, rippleLight } = RazerEffects;
+  const { KEYS, BY_CODE, EFFECTS, WIDTH, HEIGHT, rippleLight } = Luminator;
   const $ = (id) => document.getElementById(id);
   const GROUPS = [['ambiance', 'Ambiances'], ['frappe', 'Réagit à la frappe'], ['musique', 'Musique'], ['utile', 'Utiles']];
   const PAD = 0.45; // chassis border, in key widths
 
   // ------------------------------------------------------------ state
 
-  const STORE = 'razer-effets-v1';
+  const STORE = 'luminator-v1';
   const saved = (() => { try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch { return {}; } })();
   const kept = new Set((saved.kept || []).filter((id) => EFFECTS.some((e) => e.id === id)));
   const options = {};
