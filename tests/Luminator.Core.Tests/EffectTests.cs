@@ -53,6 +53,6 @@ public class EffectTests
                     Assert.True(Math.Abs(expected[k * 3 + channel] - colors[k][channel]) < 0.1,
                         $"{id}, frame {i}, key {KeyLayout.Keys[k].Code}, channel {channel}: expected {expected[k * 3 + channel]}, got {colors[k][channel]}");
         }
-        Assert.Equal(6, compared);
+        Assert.Equal(7, compared);
     }
 }
