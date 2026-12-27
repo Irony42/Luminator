@@ -51,7 +51,7 @@
   .shelves { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2.75rem 1.75rem; }
   .shelf { display: grid; grid-template-columns: subgrid; align-content: start; row-gap: 1.6rem; }
   .shelf h2 { grid-column: 1 / -1; margin: 0; padding-top: .9rem; border-top: 1px solid var(--line); }
-  .shelf[data-group="essai"], .shelf[data-group="ambiance"], .shelf[data-group="utile"] { grid-column: span 3; }
+  .shelf[data-group="ambiance"], .shelf[data-group="utile"] { grid-column: span 3; }
   .shelf[data-group="frappe"] { grid-column: span 2; }
   .shelf[data-group="musique"] { grid-column: span 1; }
   .item .show { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; border-radius: 8px; }
@@ -113,7 +113,7 @@
   'use strict';
   const { KEYS, BY_CODE, EFFECTS, WIDTH, HEIGHT, rippleLight } = Luminator;
   const $ = (id) => document.getElementById(id);
-  const GROUPS = [['essai', 'Maquettes à l’essai'], ['ambiance', 'Ambiances'], ['frappe', 'Réagit à la frappe'], ['musique', 'Musique'], ['utile', 'Utiles']];
+  const GROUPS = [['ambiance', 'Ambiances'], ['frappe', 'Réagit à la frappe'], ['musique', 'Musique'], ['utile', 'Utiles']];
   const PAD = 0.45; // chassis border, in key widths
 
   // ------------------------------------------------------------ state
@@ -159,7 +159,7 @@
         const o = options[effect.id];
         const d = dt * o.speed;
         t += d;
-        frame({ t, dt: d, presses, params }, (key, c) => {
+        frame({ t, dt: d, presses, params, hour: (6 + (t / 60) * 24) % 24 }, (key, c) => {
           const extra = o.ripple && !effect.reactive ? rippleLight(key, presses) : null;
           for (let i = 0; i < 3; i++) colors[key.index][i] = Math.min(255, Math.max(0, (c[i] + (extra ? extra[i] : 0)) * o.light));
         });
@@ -336,7 +336,7 @@
   function hint() {
     $('hint').textContent = reacts() ? (idle > 4 ? 'Frappe simulée : tape sur ton clavier pour essayer toi-même.' : 'C’est ta frappe.')
       : current.id === 'minuteur' ? 'Démonstration accélérée : 20 secondes.'
-      : current.id === 'soleil' ? 'Démonstration accélérée : une journée en une minute. Le vrai effet suivra l’heure du PC.' : '';
+      : current.id === 'soleil' ? 'Démonstration accélérée : une journée en une minute. Le vrai effet suit l’heure du PC.' : '';
   }
   function select(effect, focus) {
     current = effect; stage = player(effect); stagePresses = []; dirty = true;

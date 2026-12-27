@@ -1,4 +1,5 @@
 using System.Numerics;
+using Luminator.Core.Keyboard;
 
 namespace Luminator.Core.Effects;
 
@@ -26,6 +27,13 @@ internal static class Maths
             if (v <= stops[i].At)
                 return Mix(stops[i - 1].Color, stops[i].Color, (v - stops[i - 1].At) / (stops[i].At - stops[i - 1].At));
         return stops[^1].Color;
+    }
+
+    /// <summary>Distance from a point to a key, along the whole length of the wide ones.</summary>
+    public static double Near(Key k, double x, double y)
+    {
+        double dx = Math.Max(0, Math.Abs(x - k.X) - (k.Width - 1) / 2), dy = Math.Max(0, Math.Abs(y - k.Y) - (k.Height - 1) / 2);
+        return Math.Sqrt(dx * dx + dy * dy);
     }
 
     /// <summary>Repeatable pseudo-random number in [0, 1).</summary>

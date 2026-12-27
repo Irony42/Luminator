@@ -13,7 +13,8 @@ public sealed class KeyPress(long id, Key key)
 
 /// <summary>What an effect gets for one frame. Times are in seconds.</summary>
 /// <param name="Spectrum">Sound level per column of keys, bass first, 0 to 1.</param>
-public readonly record struct FrameInput(double Time, double Delta, IReadOnlyList<KeyPress> Presses, float[] Spectrum);
+/// <param name="Hour">Place of the sun, see <see cref="SunClock"/>.</param>
+public readonly record struct FrameInput(double Time, double Delta, IReadOnlyList<KeyPress> Presses, float[] Spectrum, double Hour);
 
 public interface IEffect
 {
@@ -21,7 +22,7 @@ public interface IEffect
     void Render(in FrameInput frame, Span<Vector3> colors);
 }
 
-public sealed record EffectInfo(string Id, string Name, string Text, Func<IEffect> Create, bool UsesKeys = false, bool UsesSound = false);
+public sealed record EffectInfo(string Id, string Name, string Text, Func<IEffect> Create, bool UsesKeys = false, bool UsesSound = false, bool UsesClock = false);
 
 public static class EffectCatalog
 {
@@ -36,6 +37,9 @@ public static class EffectCatalog
         new("nuit", "Nuit étoilée", "Les touches scintillent une à une, et une étoile filante passe parfois.", () => new Night()),
         new("lave", "Lampe à lave", "De grosses bulles rouges et orange montent, se rejoignent et se séparent.", () => new Lava()),
         new("projections", "Projections", "Des couleurs au hasard partent du centre et allument les touches une à une, des bords vers le milieu.", () => new Projections()),
+        new("neige", "Neige", "Des flocons bleutés tombent et s’accumulent sur les rangées du bas, puis tout fond et ça recommence.", () => new Snow()),
+        new("soleil", "Course du soleil", "Le ciel suit l’heure du PC : aube, plein jour, coucher, puis nuit avec la lune et les étoiles.", () => new SunCourse(), UsesClock: true),
+        new("encres", "Encres", "Des gouttes de couleur tombent dans une eau sombre, s’étalent et se mélangent.", () => new Inks()),
         new("chaleur", "Traces de chaleur", "Les touches que tu utilises chauffent du bleu au rouge, puis refroidissent.", () => new HeatMap(), UsesKeys: true),
         new("egaliseur", "Égaliseur", "Les graves à gauche, les aigus à droite, au rythme du son du PC.", () => new Equalizer(), UsesSound: true),
     ];

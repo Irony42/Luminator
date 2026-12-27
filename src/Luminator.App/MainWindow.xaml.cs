@@ -57,7 +57,7 @@ public partial class MainWindow : Window
         AutomationProperties.SetName(button, info.Name);
         button.Checked += (_, _) => { if (!loading) app.Choose(info); };
         button.Click += (_, _) => { if (app.Paused) app.Choose(info); }; // the current effect, already checked
-        var composer = new FrameComposer(info, app.SettingsOf(info));
+        var composer = new FrameComposer(info, app.SettingsOf(info)) { FastDay = true };
         composer.Step(3, spectrum); // not the very first, dark frame
         thumbnails.Add(new Thumbnail(info, composer, view, button));
         Thumbnails.Children.Add(button);
@@ -120,7 +120,8 @@ public partial class MainWindow : Window
         EffectText.Text = app.Effect.Text;
         Speed.Value = Math.Round(settings.Speed * 100);
         Light.Value = Math.Round(settings.Light * 100);
-        SpeedText.Text = $"{Speed.Value:0} %";
+        Speed.IsEnabled = !app.Effect.UsesClock; // the sun has its own pace
+        SpeedText.Text = app.Effect.UsesClock ? "réelle" : $"{Speed.Value:0} %";
         LightText.Text = $"{Light.Value:0} %";
         RippleBox.IsChecked = settings.Ripple;
         StartupBox.IsChecked = StartupEntry.Enabled;

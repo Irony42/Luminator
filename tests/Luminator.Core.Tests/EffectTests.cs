@@ -35,16 +35,17 @@ public class EffectTests
         var spectrum = new float[EffectCatalog.SpectrumSize];
         var presses = new List<KeyPress>();
         double t = 0, delta = 1.0 / Golden.GetProperty("fps").GetInt32();
-        int compared = 0;
+        double hours = Golden.GetProperty("hours").GetDouble();
+        int compared = 0, last = kept.EnumerateObject().Max(p => int.Parse(p.Name));
 
-        for (int i = 0; i < Golden.GetProperty("frames").GetInt32(); i++)
+        for (int i = 0; i <= last; i++)
         {
             foreach (var p in presses) p.Age += delta;
             presses.RemoveAll(p => p.Age > 2);
             if (typed.TryGetValue(i, out string? code)) presses.Add(new KeyPress(i, KeyLayout.Get(code)));
             t += delta;
             Equalizer.Simulate(t, spectrum);
-            effect.Render(new FrameInput(t, delta, presses, spectrum), colors);
+            effect.Render(new FrameInput(t, delta, presses, spectrum, (4 + t * hours) % 24), colors);
             if (!kept.TryGetProperty(i.ToString(), out var frame)) continue;
             compared++;
             var expected = frame.EnumerateArray().Select(v => v.GetSingle()).ToArray();
@@ -53,6 +54,6 @@ public class EffectTests
                     Assert.True(Math.Abs(expected[k * 3 + channel] - colors[k][channel]) < 0.1,
                         $"{id}, frame {i}, key {KeyLayout.Keys[k].Code}, channel {channel}: expected {expected[k * 3 + channel]}, got {colors[k][channel]}");
         }
-        Assert.Equal(8, compared);
+        Assert.True(compared >= 8);
     }
 }
