@@ -10,6 +10,10 @@ public sealed class LuminatorSettings
     public bool Paused { get; set; }
     public bool KnowsTray { get; set; }
     public int TimerMinutes { get; set; } = 25;
+
+    /// <summary>Goes from one classic to another by itself.</summary>
+    public bool Rotate { get; set; }
+    public int RotationMinutes { get; set; } = 15;
     public Dictionary<string, EffectSettings> Effects { get; set; } = [];
 
     public EffectSettings For(string effectId) => (Effects.GetValueOrDefault(effectId) ?? new EffectSettings()).Clamped();

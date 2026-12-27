@@ -5,6 +5,7 @@ using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Threading;
 using Luminator.Core.Effects;
 using Luminator.Core.Engine;
@@ -27,7 +28,7 @@ public partial class MainWindow : Window
     private readonly Key[] typed = [.. KeyLayout.Keys.Where(k => k.Row is > 1 and < 5 && k.X < 15 && k.Legend.Length == 1)];
     private double lastTick, nextKey, problemUntil;
     private bool loading, evenTick;
-    private int shownMinutes;
+    private int shownMinutes, shownRotation;
 
     public MainWindow(App app)
     {
@@ -39,6 +40,7 @@ public partial class MainWindow : Window
         timer.Tick += (_, _) => Animate();
         IsVisibleChanged += (_, _) => UpdateTimer();
         StateChanged += (_, _) => UpdateTimer();
+        Closing += (_, _) => KeepTypedRotation();
         Closed += (_, _) =>
         {
             timer.Stop();
@@ -56,11 +58,11 @@ public partial class MainWindow : Window
         var button = new RadioButton { Style = (Style)Resources["Thumbnail"], Content = view, Tag = info.Name, GroupName = "effects", Margin = new Thickness(4, 0, 4, 18) };
         AutomationProperties.SetName(button, info.Name);
         button.Checked += (_, _) => { if (!loading) app.Choose(info); };
-        button.Click += (_, _) => { if (app.Paused) app.Choose(info); }; // the current effect, already checked
+        button.Click += (_, _) => app.Choose(info); // also when already checked: ends the pause, starts its time again
         var composer = new FrameComposer(info, app.SettingsOf(info)) { FastDay = true };
         composer.Step(3, spectrum); // not the very first, dark frame
         thumbnails.Add(new Thumbnail(info, composer, view, button));
-        Thumbnails.Children.Add(button);
+        (info.Reactive ? Reactives : Classics).Children.Add(button);
     }
 
     private void UpdateTimer()
@@ -120,11 +122,14 @@ public partial class MainWindow : Window
         EffectText.Text = app.Effect.Text;
         Speed.Value = Math.Round(settings.Speed * 100);
         Light.Value = Math.Round(settings.Light * 100);
+        if (app.Effect.UsesClock && Speed.IsKeyboardFocusWithin) Light.Focus(); // a disabled slider would lose the focus
         Speed.IsEnabled = !app.Effect.UsesClock; // the sun has its own pace
         SpeedText.Text = app.Effect.UsesClock ? "réelle" : $"{Speed.Value:0} %";
         LightText.Text = $"{Light.Value:0} %";
         RippleBox.IsChecked = settings.Ripple;
         StartupBox.IsChecked = StartupEntry.Enabled;
+        RotateBox.IsChecked = app.Rotates;
+        if (shownRotation != app.RotationMinutes) RotationMinutes.Text = $"{shownRotation = app.RotationMinutes}";
         PauseButton.Content = app.Paused ? "Reprendre" : "Mettre en pause";
         bool timing = app.Countdown is not null;
         TimerMinutes.Visibility = TimerUnit.Visibility = timing ? Visibility.Collapsed : Visibility.Visible;
@@ -144,7 +149,8 @@ public partial class MainWindow : Window
 
     private void OnSettingChanged(object sender, RoutedPropertyChangedEventArgs<double> e) => ApplySettings();
 
-    private void OnSettingClick(object sender, RoutedEventArgs e) => ApplySettings();
+    // Checked and Unchecked, not Click: a screen reader toggles a box without clicking it.
+    private void OnSettingToggled(object sender, RoutedEventArgs e) => ApplySettings();
 
     private void ApplySettings()
     {
@@ -190,12 +196,47 @@ public partial class MainWindow : Window
         if (e.Key == System.Windows.Input.Key.Enter) OnTimerClick(sender, e);
     }
 
-    private void OnStartupClick(object sender, RoutedEventArgs e)
+    private void OnRotateToggled(object sender, RoutedEventArgs e)
     {
+        if (!loading) app.SetRotation(RotateBox.IsChecked == true, app.RotationMinutes);
+    }
+
+    private void OnRotationKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == System.Windows.Input.Key.Enter) KeepTypedRotation();
+    }
+
+    private void OnRotationLeft(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        // The clear button inside the box and the right-click menu take the focus for a moment.
+        if (e.NewFocus is System.Windows.Controls.ContextMenu or MenuItem || e.NewFocus is Visual to && RotationMinutes.IsAncestorOf(to)) return;
+        KeepTypedRotation();
+    }
+
+    /// <summary>Once the number is complete, not at each digit: 15 would first be a 1.</summary>
+    private void KeepTypedRotation()
+    {
+        if (int.TryParse(RotationMinutes.Text, out int minutes) && minutes is >= Rotation.ShortestMinutes and <= Rotation.LongestMinutes)
+        {
+            app.SetRotation(app.Rotates, minutes);
+        }
+        else
+        {
+            SetStatus($"Changement de thème : entre un nombre de minutes, de {Rotation.ShortestMinutes} à {Rotation.LongestMinutes}.");
+            problemUntil = watch.Elapsed.TotalSeconds + 8;
+        }
+        RotationMinutes.Text = $"{app.RotationMinutes}";
+    }
+
+    private void OnStartupToggled(object sender, RoutedEventArgs e)
+    {
+        if (loading) return;
         try { StartupEntry.Enabled = StartupBox.IsChecked == true; }
         catch (Exception error) when (error is UnauthorizedAccessException or System.Security.SecurityException or System.IO.IOException)
         {
+            loading = true;
             StartupBox.IsChecked = StartupEntry.Enabled;
+            loading = false;
             SetStatus("Windows a refusé de changer le démarrage automatique.");
             problemUntil = watch.Elapsed.TotalSeconds + 8;
         }
