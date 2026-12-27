@@ -22,7 +22,11 @@ public interface IEffect
     void Render(in FrameInput frame, Span<Vector3> colors);
 }
 
-public sealed record EffectInfo(string Id, string Name, string Text, Func<IEffect> Create, bool UsesKeys = false, bool UsesSound = false, bool UsesClock = false);
+public sealed record EffectInfo(string Id, string Name, string Text, Func<IEffect> Create, bool UsesKeys = false, bool UsesSound = false, bool UsesClock = false)
+{
+    /// <summary>Answers to the keys or to the sound. The others are the classics.</summary>
+    public bool Reactive => UsesKeys || UsesSound;
+}
 
 public static class EffectCatalog
 {

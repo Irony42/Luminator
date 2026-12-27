@@ -24,7 +24,8 @@ public partial class App : Application
     private KeyPressListener listener = null!;
     private TrayIcon tray = null!;
     private MainWindow? window;
-    private DispatcherTimer saveTimer = null!, countdownTimer = null!;
+    private readonly Rotation rotation = new(Random.Shared);
+    private DispatcherTimer saveTimer = null!, countdownTimer = null!, rotationTimer = null!;
     private bool timerOver;
     private bool quitting;
 
@@ -32,6 +33,9 @@ public partial class App : Application
     public bool Paused => settings.Paused;
     public LightingEngine Engine => engine;
     public int TimerMinutes => Math.Clamp(settings.TimerMinutes, 1, (int)Countdown.Longest.TotalMinutes);
+
+    public bool Rotates => settings.Rotate;
+    public int RotationMinutes => Math.Clamp(settings.RotationMinutes, Rotation.ShortestMinutes, Rotation.LongestMinutes);
 
     /// <summary>The running timer. Stays a few seconds after its end, while the keyboard flashes.</summary>
     public Countdown? Countdown { get; private set; }
@@ -59,9 +63,11 @@ public partial class App : Application
         Effect = EffectCatalog.Get(settings.Effect);
         engine = new LightingEngine(Effect, settings.For(Effect.Id), settings.Paused);
         listener = new KeyPressListener(engine.Press);
-        tray = new TrayIcon(Choose, () => SetPaused(!Paused), SetTimer, OpenWindow, Quit);
+        tray = new TrayIcon(Choose, () => SetPaused(!Paused), SetTimer, () => SetRotation(!Rotates, RotationMinutes), OpenWindow, Quit);
         countdownTimer = new DispatcherTimer(DispatcherPriority.Normal) { Interval = TimeSpan.FromMilliseconds(500) };
         countdownTimer.Tick += (_, _) => FollowTimer();
+        rotationTimer = new DispatcherTimer(DispatcherPriority.Normal);
+        rotationTimer.Tick += (_, _) => Choose(rotation.Next(Effect));
         saveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
         saveTimer.Tick += (_, _) => Save();
 
@@ -70,6 +76,7 @@ public partial class App : Application
         ThreadPool.RegisterWaitForSingleObject(showRequest, (_, _) => Dispatcher.BeginInvoke(OpenWindow), null, Timeout.Infinite, false);
         StartupEntry.Refresh();
 
+        RestartRotation();
         Refresh();
         saveTimer.Stop(); // nothing changed yet
         engine.Start();
@@ -103,19 +110,40 @@ public partial class App : Application
         Effect = info;
         settings.Effect = info.Id;
         settings.Paused = false;
+        RestartRotation();
         Refresh();
     }
 
     public void SetPaused(bool paused)
     {
         settings.Paused = paused;
+        RestartRotation();
         Refresh();
     }
 
     public void Change(EffectSettings changed)
     {
         settings.Effects[Effect.Id] = changed;
+        RestartRotation(); // never changes under the user's hand
         Refresh();
+    }
+
+    public void SetRotation(bool rotate, int minutes)
+    {
+        if (rotate == settings.Rotate && minutes == settings.RotationMinutes) return;
+        settings.Rotate = rotate;
+        settings.RotationMinutes = minutes;
+        RestartRotation();
+        Refresh();
+    }
+
+    /// <summary>Gives the current effect its full time. A reactive effect was chosen on purpose: it stays.</summary>
+    private void RestartRotation()
+    {
+        rotationTimer.Stop();
+        if (!settings.Rotate || settings.Paused || Effect.Reactive) return;
+        rotationTimer.Interval = TimeSpan.FromMinutes(RotationMinutes);
+        rotationTimer.Start();
     }
 
     /// <summary>Starts a timer in place of the current one, or stops it.</summary>
@@ -182,7 +210,7 @@ public partial class App : Application
         engine.Apply(Effect, current);
         engine.SetPaused(settings.Paused);
         listener.Listening = !settings.Paused && (Effect.UsesKeys || current.Ripple);
-        tray.Update(Effect, settings.Paused);
+        tray.Update(Effect, settings.Paused, settings.Rotate);
         saveTimer.Stop();
         saveTimer.Start();
         Changed?.Invoke();

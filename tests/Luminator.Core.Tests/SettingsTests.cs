@@ -13,11 +13,12 @@ public sealed class SettingsTests : IDisposable
     public void Settings_survive_a_restart()
     {
         var store = new SettingsStore(folder);
-        var settings = new LuminatorSettings { Effect = "feu", Paused = true };
+        var settings = new LuminatorSettings { Effect = "feu", Paused = true, Rotate = true, RotationMinutes = 40 };
         settings.Effects["feu"] = new EffectSettings(0.5, 0.8, true);
         Assert.True(store.Save(settings));
         var loaded = store.Load();
         Assert.Equal(("feu", true), (loaded.Effect, loaded.Paused));
+        Assert.Equal((true, 40), (loaded.Rotate, loaded.RotationMinutes));
         Assert.Equal(new EffectSettings(0.5, 0.8, true), loaded.For("feu"));
         Assert.Equal(new EffectSettings(), loaded.For("ocean"));
     }
@@ -25,6 +26,7 @@ public sealed class SettingsTests : IDisposable
     [Theory]
     [InlineData("not json")]
     [InlineData("null")]
+    [InlineData("""{ "TimerMinutes": 25 }""")]
     [InlineData("""{ "Effects": null }""")]
     [InlineData("""{ "Effects": { "ocean": null } }""")]
     public void Damaged_file_gives_the_defaults(string content)
@@ -33,6 +35,7 @@ public sealed class SettingsTests : IDisposable
         File.WriteAllText(Path.Combine(folder, "settings.json"), content);
         var loaded = new SettingsStore(folder).Load();
         Assert.Equal("ocean", loaded.Effect);
+        Assert.Equal((false, 15), (loaded.Rotate, loaded.RotationMinutes));
         Assert.Equal(new EffectSettings(), loaded.For("ocean"));
     }
 

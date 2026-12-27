@@ -2,14 +2,19 @@
 
 Des effets lumineux faits maison pour le clavier Razer Ornata Chroma (AZERTY), dans un petit programme Windows posé à côté de l’horloge.
 
-Douze effets : Feu de camp, Aurore boréale, Pluie d’orage, Océan, Nuit étoilée, Lampe à lave, Projections (des couleurs partent du centre et remplissent le clavier), Neige, Course du soleil (le ciel suit l’heure, avec le lever et le coucher du soleil en France), Encres, Traces de chaleur (les touches utilisées chauffent) et Égaliseur (suit le son du PC).
+Douze effets, en deux catégories :
+
+- **Classiques** : Feu de camp, Aurore boréale, Pluie d’orage, Océan, Nuit étoilée, Lampe à lave, Projections (des couleurs partent du centre et remplissent le clavier), Neige, Course du soleil (le ciel suit l’heure, avec le lever et le coucher du soleil en France), Encres.
+- **Réactifs** : Traces de chaleur (les touches utilisées chauffent) et Égaliseur (suit le son du PC).
+
+Luminator peut aussi changer de thème tout seul, au hasard parmi les classiques, avec un délai au choix, de 1 à 600 minutes.
 
 ![La fenêtre de Luminator : le clavier en direct avec l’effet Océan, les réglages et les douze effets animés](docs/fenetre.png)
 
 ## Utiliser
 
-- **Clic gauche** sur l’icône : la fenêtre, avec les effets animés, la vitesse, la luminosité, l’ondulation à chaque touche, le minuteur et le démarrage avec Windows.
-- **Clic droit** : changer d’effet, lancer un minuteur, mettre en pause (Synapse reprend le clavier) ou quitter.
+- **Clic gauche** sur l’icône : la fenêtre, avec les effets animés, la vitesse, la luminosité, l’ondulation à chaque touche, le changement de thème automatique, le minuteur et le démarrage avec Windows.
+- **Clic droit** : changer de thème, activer le changement automatique, lancer un minuteur, mettre en pause (Synapse reprend le clavier) ou quitter.
 - **Minuteur** : les touches F12 à F1 s’éteignent une à une par-dessus l’effet. À la fin, tout le clavier clignote en blanc pendant 10 secondes et Windows affiche une notification. En pause, il n’y a que la notification. Quitter Luminator arrête le minuteur.
 - Fermer la fenêtre laisse l’effet tourner.
 
