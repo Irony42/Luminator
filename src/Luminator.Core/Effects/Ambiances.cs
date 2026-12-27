@@ -307,3 +307,162 @@ internal sealed class Projections : IEffect
         return rings;
     }
 }
+
+/// <summary>Flakes pile up on the bottom rows, then everything melts.</summary>
+internal sealed class Snow : IEffect
+{
+    private const int Columns = 24;
+    private const double Pace = 0.6, Fade = 0.3;
+
+    private static readonly Vector3 Sky = Rgb(0, 3, 20), Falling = Rgb(130, 205, 255), Pile = Rgb(50, 135, 255);
+
+    private sealed class Flake { public double X, Y, Speed, Sway, Landed = -1; }
+
+    private readonly double[] depth = new double[Columns];
+    private readonly List<Flake> flakes = [];
+    private long seed = 11;
+    private double next;
+    private bool melting;
+
+    public void Render(in FrameInput frame, Span<Vector3> colors)
+    {
+        double delta = frame.Delta * Pace;
+        int steps = Math.Max(1, (int)Math.Ceiling(delta / 0.05));
+        for (int i = 0; i < steps; i++) Step(delta / steps);
+
+        foreach (var k in KeyLayout.Keys)
+        {
+            double cover = Clamp(depth[Math.Min(Columns - 1, (int)k.X)] - (KeyLayout.Height - k.Y - 0.5));
+            double light = 0;
+            foreach (var f in flakes) light = Math.Max(light, Clamp(1.15 - Near(k, f.X + Math.Sin(f.Sway) * 0.35, f.Y)) * (f.Landed >= 0 ? Clamp(1 - f.Landed / Fade) : 1));
+            double sparkle = 0.75 + 0.25 * Noise(k.X, k.Y, frame.Time * Pace * 0.6);
+            colors[k.Index] = Mix(Mix(Sky, Falling, light * (1 - cover)), Pile, cover * sparkle);
+        }
+    }
+
+    private void Step(double delta)
+    {
+        next -= delta;
+        if (next <= 0 && !melting)
+        {
+            flakes.Add(new Flake { X = Hash(seed++) * KeyLayout.Width, Y = -0.6, Speed = 1.7 + Hash(seed++) * 1.1, Sway = Hash(seed++) * 6 });
+            next = 0.15;
+        }
+        for (int n = flakes.Count - 1; n >= 0; n--)
+        {
+            var f = flakes[n];
+            if (f.Landed >= 0)
+            {
+                f.Landed += delta;
+                if (f.Landed > Fade) flakes.RemoveAt(n);
+                continue;
+            }
+            f.Y += f.Speed * delta;
+            f.Sway += delta * 1.6;
+            int i = Math.Min(Columns - 1, (int)f.X);
+            if (f.Y <= KeyLayout.Height - depth[i]) continue;
+            f.Landed = 0;
+            if (melting) continue;
+            if (i > 0) depth[i - 1] += 0.12;
+            depth[i] += 0.24;
+            if (i < Columns - 1) depth[i + 1] += 0.12;
+        }
+        for (int i = 1; i < Columns; i++) // the piles level out
+        {
+            double slide = (depth[i] - depth[i - 1]) * delta * 0.4;
+            depth[i] -= slide;
+            depth[i - 1] += slide;
+        }
+        double mean = 0;
+        foreach (double d in depth) mean += d / Columns;
+        if (mean > 3.3) melting = true;
+        if (!melting) return;
+        for (int i = 0; i < Columns; i++) depth[i] = Math.Max(0, depth[i] - delta * (0.5 + 0.3 * Hash(i)));
+        if (mean < 0.02) melting = false;
+    }
+}
+
+/// <summary>The sky of the hour: the sun by day, the moon and the stars by night.</summary>
+internal sealed class SunCourse : IEffect
+{
+    private static readonly (double, Vector3)[] Top =
+        [(0, Rgb(1, 2, 24)), (5, Rgb(4, 3, 40)), (6.5, Rgb(60, 15, 130)), (8.5, Rgb(0, 70, 220)), (13, Rgb(0, 85, 255)),
+         (18, Rgb(0, 60, 210)), (20, Rgb(90, 0, 120)), (21.5, Rgb(20, 2, 70)), (23, Rgb(1, 2, 24)), (24, Rgb(1, 2, 24))];
+    private static readonly (double, Vector3)[] Bottom =
+        [(0, Rgb(2, 6, 44)), (5, Rgb(30, 6, 70)), (6.5, Rgb(255, 60, 50)), (8.5, Rgb(40, 140, 255)), (13, Rgb(0, 150, 255)),
+         (18, Rgb(60, 110, 230)), (20, Rgb(255, 50, 0)), (21.5, Rgb(110, 5, 50)), (23, Rgb(2, 6, 44)), (24, Rgb(2, 6, 44))];
+    private static readonly Vector3 LowSun = Rgb(255, 75, 0), HighSun = Rgb(255, 190, 0), Moon = Rgb(110, 170, 255), Star = Rgb(90, 120, 255);
+
+    public void Render(in FrameInput frame, Span<Vector3> colors)
+    {
+        double t = frame.Time, hour = frame.Hour;
+        double day = (hour - SunClock.Rise) / (SunClock.Set - SunClock.Rise), night = (hour - SunClock.Set + 24) % 24 / (24 - SunClock.Set + SunClock.Rise);
+        bool sun = day is >= 0 and <= 1;
+        double dark = hour is > 5 and < 22 ? 1 - Clamp(Math.Min(hour - 5, 22 - hour)) : 1;
+        double height = Math.Sin((sun ? day : Clamp(night)) * Math.PI);
+        double x = (sun ? day : night) * KeyLayout.Width, y = sun ? 6 - height * 4.9 : 5.6 - height * 4.4, size = sun ? 1.5 : 0.9;
+        double edge = sun ? Smooth(0, 0.05, day) * (1 - Smooth(0.95, 1, day)) : Smooth(0, 0.08, night) * (1 - Smooth(0.92, 1, night));
+        Vector3 top = Ramp(Top, hour), bottom = Ramp(Bottom, hour), orb = sun ? Mix(LowSun, HighSun, Smooth(0, 0.6, height)) : Moon;
+
+        foreach (var k in KeyLayout.Keys)
+        {
+            var c = Mix(top, bottom, Smooth(0.1, 1, k.Y / KeyLayout.Height));
+            double star = Hash(k.Index * 31 + 7);
+            if (star > 0.8) c += Star * (float)(dark * (0.45 + 0.45 * Math.Sin(t * (0.7 + star) + star * 40)));
+            double d = Near(k, x, y), halo = sun ? 0.3 * Math.Exp(-d / 3) * edge : 0;
+            colors[k.Index] = Mix(c, orb, Clamp(Math.Exp(-(d / size) * (d / size)) * edge + halo));
+        }
+    }
+}
+
+/// <summary>Drops of colour that spread and mix in dark water.</summary>
+internal sealed class Inks : IEffect
+{
+    private const double Life = 13;
+
+    private static readonly Vector3 Water = Rgb(0, 2, 14);
+    private static readonly Vector3[] Palette = [Rgb(0, 170, 255), Rgb(255, 0, 120), Rgb(255, 150, 0), Rgb(120, 20, 255), Rgb(0, 230, 90)];
+
+    private readonly record struct Drop(double X, double Y, Vector3 Color, double Born, double Amount);
+
+    private readonly List<Drop> drops = [];
+    private long seed = 700;
+    private double next, clock;
+    private int last;
+
+    public void Render(in FrameInput frame, Span<Vector3> colors)
+    {
+        double t = frame.Time;
+        int steps = Math.Max(1, (int)Math.Ceiling(frame.Delta / 0.05));
+        for (int i = 0; i < steps; i++) Step(frame.Delta / steps);
+
+        foreach (var k in KeyLayout.Keys)
+        {
+            double x = k.X + (Noise(k.X * 0.35, k.Y * 0.5, t * 0.16) - 0.5) * 3.2, y = k.Y + (Noise(k.X * 0.35 + 30, k.Y * 0.5, t * 0.16) - 0.5) * 2.4;
+            double sum = 0;
+            var c = Vector3.Zero;
+            foreach (var d in drops)
+            {
+                double age = clock - d.Born, spread = 0.5 + age * 0.85, dx = x - d.X, dy = y - d.Y;
+                double ink = Smooth(0, 0.35, age) * d.Amount * Math.Min(1.3, 2.6 / (1 + spread))
+                    * Math.Exp(-(dx * dx + dy * dy) / (1.6 * spread)) * (1 - Smooth(9, Life, age));
+                sum += ink;
+                c += d.Color * (float)ink;
+            }
+            if (sum > 1e-6) c /= (float)sum;
+            var grey = new Vector3(Math.Min(c.X, Math.Min(c.Y, c.Z)) * 0.8f); // two inks mixed stay bright, not muddy
+            colors[k.Index] = Mix(Water, c - grey, Clamp(sum * 1.25));
+        }
+    }
+
+    private void Step(double delta)
+    {
+        clock += delta;
+        next -= delta;
+        while (drops.Count > 0 && clock - drops[0].Born > Life) drops.RemoveAt(0);
+        if (next > 0) return;
+        last = (last + 1 + (int)(Hash(seed++) * (Palette.Length - 1))) % Palette.Length;
+        drops.Add(new Drop(1 + Hash(seed++) * (KeyLayout.Width - 2), 0.8 + Hash(seed++) * (KeyLayout.Height - 1.6), Palette[last], clock, 0.8 + Hash(seed++) * 0.7));
+        next = 1 + Hash(seed++) * 1.1;
+    }
+}

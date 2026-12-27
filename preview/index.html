@@ -159,7 +159,7 @@
         const o = options[effect.id];
         const d = dt * o.speed;
         t += d;
-        frame({ t, dt: d, presses, params }, (key, c) => {
+        frame({ t, dt: d, presses, params, hour: (6 + (t / 60) * 24) % 24 }, (key, c) => {
           const extra = o.ripple && !effect.reactive ? rippleLight(key, presses) : null;
           for (let i = 0; i < 3; i++) colors[key.index][i] = Math.min(255, Math.max(0, (c[i] + (extra ? extra[i] : 0)) * o.light));
         });
@@ -335,7 +335,8 @@
   const reacts = () => current.reactive || options[current.id].ripple;
   function hint() {
     $('hint').textContent = reacts() ? (idle > 4 ? 'Frappe simulée : tape sur ton clavier pour essayer toi-même.' : 'C’est ta frappe.')
-      : current.id === 'minuteur' ? 'Démonstration accélérée : 20 secondes.' : '';
+      : current.id === 'minuteur' ? 'Démonstration accélérée : 20 secondes.'
+      : current.id === 'soleil' ? 'Démonstration accélérée : une journée en une minute. Le vrai effet suit l’heure du PC.' : '';
   }
   function select(effect, focus) {
     current = effect; stage = player(effect); stagePresses = []; dirty = true;

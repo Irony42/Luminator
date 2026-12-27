@@ -39,6 +39,9 @@ public sealed class FrameComposer
     public EffectSettings Settings { get; set; }
     public Countdown? Countdown { get; set; }
 
+    /// <summary>A whole day in one minute, for the thumbnails; the keyboard follows the clock.</summary>
+    public bool FastDay { get; init; }
+
     /// <summary>Last colours, one per key, 0 to 255.</summary>
     public ReadOnlySpan<Vector3> Colors => output;
 
@@ -60,9 +63,10 @@ public sealed class FrameComposer
         foreach (var p in presses) p.Age += delta;
         while (presses.Count > 0 && presses[0].Age > 2) presses.RemoveAt(0);
 
-        double scaled = delta * Settings.Speed;
+        double scaled = Info.UsesClock ? delta : delta * Settings.Speed;
         time += scaled;
-        effect.Render(new FrameInput(time, scaled, presses, spectrum), raw);
+        double hour = FastDay ? (6 + time / 60 * 24) % 24 : SunClock.Hour(DateTimeOffset.Now, TimeZoneInfo.Local.BaseUtcOffset);
+        effect.Render(new FrameInput(time, scaled, presses, spectrum, hour), raw);
 
         fade += delta;
         float blend = (float)Math.Min(1, fade / FadeSeconds);

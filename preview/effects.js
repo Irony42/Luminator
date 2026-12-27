@@ -94,9 +94,10 @@
 
   // ---------------------------------------------------------------- effects
   //
-  // create() returns a frame function: frame({ t, dt, presses, params }, set)
+  // create() returns a frame function: frame({ t, dt, presses, params, hour }, set)
   //   t, dt     seconds
   //   presses   [{ key, age }] recent key presses, age in seconds
+  //   hour      place of the sun in a day where it rises at 6 and sets at 20.5, 0 to 24
   //   set(key, [r, g, b])   0 to 255, clamped by the caller
 
   const FUNCTION_KEYS = Array.from({ length: 12 }, (_, i) => BY_CODE.get('F' + (i + 1)));
@@ -400,6 +401,93 @@
     };
   }
 
+  /** Distance from a point to a key, along the whole length of the wide ones. */
+  const near = (k, x, y) => Math.hypot(Math.max(0, Math.abs(x - k.x) - (k.w - 1) / 2), Math.max(0, Math.abs(y - k.y) - (k.h - 1) / 2));
+  /** Cuts a long frame into short steps, for the effects that simulate something. */
+  const steps = (dt, step) => { const n = Math.max(1, Math.ceil(dt / 0.05)); for (let i = 0; i < n; i++) step(dt / n); };
+
+  function snow() {
+    const NIGHT = [0, 3, 20], FLAKE = [130, 205, 255], PILE = [50, 135, 255], N = 24, PACE = 0.6, FADE = 0.3;
+    const depth = Array(N).fill(0), flakes = [];
+    let seed = 11, next = 0, melting = false;
+    const step = (dt) => {
+      next -= dt;
+      if (next <= 0 && !melting) { flakes.push({ x: hash(seed++) * WIDTH, y: -0.6, v: 1.7 + hash(seed++) * 1.1, sway: hash(seed++) * 6 }); next = 0.15; }
+      for (let n = flakes.length - 1; n >= 0; n--) {
+        const f = flakes[n], i = Math.min(N - 1, Math.floor(f.x));
+        if (f.landed >= 0) { f.landed += dt; if (f.landed > FADE) flakes.splice(n, 1); continue; }
+        f.y += f.v * dt; f.sway += dt * 1.6;
+        if (f.y <= HEIGHT - depth[i]) continue;
+        f.landed = 0;
+        if (!melting) for (const [j, a] of [[i - 1, 0.12], [i, 0.24], [i + 1, 0.12]]) if (j >= 0 && j < N) depth[j] += a;
+      }
+      for (let i = 1; i < N; i++) { const slide = (depth[i] - depth[i - 1]) * dt * 0.4; depth[i] -= slide; depth[i - 1] += slide; } // the piles level out
+      const mean = depth.reduce((a, b) => a + b) / N;
+      if (mean > 3.3) melting = true;
+      if (melting) { for (let i = 0; i < N; i++) depth[i] = Math.max(0, depth[i] - dt * (0.5 + 0.3 * hash(i))); if (mean < 0.02) melting = false; }
+    };
+    return ({ t, dt }, set) => {
+      steps(dt * PACE, step);
+      for (const k of KEYS) {
+        const cover = clamp(depth[Math.min(N - 1, Math.floor(k.x))] - (HEIGHT - k.y - 0.5));
+        let light = 0;
+        for (const f of flakes) light = Math.max(light, clamp(1.15 - near(k, f.x + Math.sin(f.sway) * 0.35, f.y)) * (f.landed >= 0 ? clamp(1 - f.landed / FADE) : 1));
+        const sparkle = 0.75 + 0.25 * noise(k.x, k.y, t * PACE * 0.6);
+        set(k, mixColor(mixColor(NIGHT, FLAKE, light * (1 - cover)), PILE, cover * sparkle));
+      }
+    };
+  }
+
+  // Hour, top of the sky, bottom of the sky.
+  const SKY = [[0, [1, 2, 24], [2, 6, 44]], [5, [4, 3, 40], [30, 6, 70]], [6.5, [60, 15, 130], [255, 60, 50]], [8.5, [0, 70, 220], [40, 140, 255]], [13, [0, 85, 255], [0, 150, 255]],
+    [18, [0, 60, 210], [60, 110, 230]], [20, [90, 0, 120], [255, 50, 0]], [21.5, [20, 2, 70], [110, 5, 50]], [23, [1, 2, 24], [2, 6, 44]], [24, [1, 2, 24], [2, 6, 44]]];
+  function sun() {
+    const tops = SKY.map((s) => [s[0], s[1]]), bottoms = SKY.map((s) => [s[0], s[2]]);
+    return ({ t, hour }, set) => {
+      const day = (hour - 6) / 14.5, night = ((hour - 20.5 + 24) % 24) / 9.5;
+      const top = ramp(tops, hour), bottom = ramp(bottoms, hour), dark = 1 - clamp(Math.min(Math.abs(hour - 5), Math.abs(hour - 22))) * (hour > 5 && hour < 22 ? 1 : 0);
+      const orb = day >= 0 && day <= 1 ? { x: day * WIDTH, y: 6 - Math.sin(day * Math.PI) * 4.9, r: 1.5, c: mixColor([255, 75, 0], [255, 190, 0], smooth(0, 0.6, Math.sin(day * Math.PI))) }
+        : { x: night * WIDTH, y: 5.6 - Math.sin(clamp(night) * Math.PI) * 4.4, r: 0.9, c: [110, 170, 255] };
+      const edge = day >= 0 && day <= 1 ? smooth(0, 0.05, day) * (1 - smooth(0.95, 1, day)) : smooth(0, 0.08, night) * (1 - smooth(0.92, 1, night));
+      for (const k of KEYS) {
+        let c = mixColor(top, bottom, smooth(0.1, 1, k.y / HEIGHT));
+        const star = hash(k.index * 31 + 7);
+        if (star > 0.8) c = add(c, scale([90, 120, 255], dark * (0.45 + 0.45 * Math.sin(t * (0.7 + star) + star * 40))));
+        const d = near(k, orb.x, orb.y);
+        c = mixColor(c, orb.c, clamp(Math.exp(-((d / orb.r) ** 2)) * edge + (orb.r > 1 ? 0.3 * Math.exp(-d / 3) * edge : 0)));
+        set(k, c);
+      }
+    };
+  }
+
+  function inks() {
+    const INKS = [[0, 170, 255], [255, 0, 120], [255, 150, 0], [120, 20, 255], [0, 230, 90]], drops = [];
+    let seed = 700, next = 0, clock = 0, last = 0;
+    const step = (dt) => {
+      clock += dt; next -= dt;
+      while (drops.length && clock - drops[0].born > 13) drops.shift();
+      if (next > 0) return;
+      last = (last + 1 + Math.floor(hash(seed++) * (INKS.length - 1))) % INKS.length;
+      drops.push({ x: 1 + hash(seed++) * (WIDTH - 2), y: 0.8 + hash(seed++) * (HEIGHT - 1.6), color: INKS[last], born: clock, amount: 0.8 + hash(seed++) * 0.7 });
+      next = 1 + hash(seed++) * 1.1;
+    };
+    return ({ t, dt }, set) => {
+      steps(dt, step);
+      for (const k of KEYS) {
+        const x = k.x + (noise(k.x * 0.35, k.y * 0.5, t * 0.16) - 0.5) * 3.2, y = k.y + (noise(k.x * 0.35 + 30, k.y * 0.5, t * 0.16) - 0.5) * 2.4;
+        let sum = 0, c = [0, 0, 0];
+        for (const d of drops) {
+          const age = clock - d.born, spread = 0.5 + age * 0.85;
+          const ink = smooth(0, 0.35, age) * d.amount * Math.min(1.3, 2.6 / (1 + spread)) * Math.exp(-((x - d.x) ** 2 + (y - d.y) ** 2) / (1.6 * spread)) * (1 - smooth(9, 13, age));
+          sum += ink; c = add(c, scale(d.color, ink));
+        }
+        c = sum > 0 ? scale(c, 1 / sum) : c;
+        const grey = Math.min(...c) * 0.8; // two inks mixed stay bright, not muddy
+        set(k, mixColor([0, 2, 14], c.map((v) => v - grey), clamp(sum * 1.25)));
+      }
+    };
+  }
+
   const EFFECTS = [
     { id: 'feu', name: 'Feu de camp', group: 'ambiance', create: fire, text: 'Des flammes montent de la barre d’espace et s’éteignent vers les touches F.' },
     { id: 'aurore', name: 'Aurore boréale', group: 'ambiance', create: aurora, text: 'Des voiles verts et violets glissent lentement sur un fond de nuit.' },
@@ -408,6 +496,9 @@
     { id: 'nuit', name: 'Nuit étoilée', group: 'ambiance', create: night, text: 'Les touches scintillent une à une, et une étoile filante passe parfois. Le plus discret du lot.' },
     { id: 'lave', name: 'Lampe à lave', group: 'ambiance', create: lava, text: 'De grosses bulles rouges et orange montent, se rejoignent et se séparent.' },
     { id: 'projections', name: 'Projections', group: 'ambiance', create: projections, text: 'Des couleurs au hasard partent du centre et allument les touches une à une, des bords vers le milieu.' },
+    { id: 'neige', name: 'Neige', group: 'ambiance', create: snow, text: 'Des flocons bleutés tombent et s’accumulent sur les rangées du bas, puis tout fond et ça recommence.' },
+    { id: 'soleil', name: 'Course du soleil', group: 'ambiance', create: sun, text: 'Le ciel suit l’heure du PC : aube, plein jour, coucher, puis nuit avec la lune et les étoiles.' },
+    { id: 'encres', name: 'Encres', group: 'ambiance', create: inks, text: 'Des gouttes de couleur tombent dans une eau sombre, s’étalent et se mélangent.' },
     { id: 'ondulation', name: 'Ondulation', group: 'frappe', create: ripple, reactive: true, text: 'Chaque touche enfoncée lance un cercle de lumière, comme un caillou dans l’eau.' },
     { id: 'chaleur', name: 'Traces de chaleur', group: 'frappe', create: heatmap, reactive: true, text: 'Les touches que tu utilises chauffent du bleu au rouge, puis refroidissent.' },
     { id: 'temperature', name: 'Température du PC', group: 'utile', create: temperature, text: 'Jauge du processeur sur les touches F, de la carte graphique sur les chiffres. Le reste prend la couleur du plus chaud.' },

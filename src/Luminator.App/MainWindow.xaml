@@ -93,7 +93,7 @@
         </Grid>
       </Grid>
 
-      <UniformGrid x:Name="Thumbnails" Columns="5" Margin="-8,24,-8,0" />
+      <UniformGrid x:Name="Thumbnails" Columns="6" Margin="-8,24,-8,0" />
     </StackPanel>
   </ScrollViewer>
 </Window>
