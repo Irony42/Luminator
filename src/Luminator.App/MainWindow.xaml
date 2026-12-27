@@ -2,38 +2,216 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:Luminator.App"
-        Title="Luminator" Icon="Assets/luminator.ico" Width="1080" Height="960" MinWidth="720" MinHeight="520"
-        WindowStartupLocation="CenterScreen" Background="#1D1C1F" Foreground="#EFEDF0"
-        FontFamily="Segoe UI" FontSize="14" UseLayoutRounding="True">
+        xmlns:controls="clr-namespace:Luminator.App.Controls"
+        xmlns:drawing="clr-namespace:Luminator.App.Drawing"
+        Title="Luminator" Icon="Assets/luminator.ico" Width="1240" Height="900" MinWidth="720" MinHeight="520"
+        WindowStartupLocation="CenterScreen" Background="#050508" Foreground="#F0EEF3"
+        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="15" UseLayoutRounding="True">
+  <WindowChrome.WindowChrome>
+    <WindowChrome CaptionHeight="34" ResizeBorderThickness="6" GlassFrameThickness="0,0,0,1" CornerRadius="0" UseAeroCaptionButtons="False" />
+  </WindowChrome.WindowChrome>
+
+  <!-- "Lit" is the colour of the current light: every control follows it. -->
   <Window.Resources>
+    <FontFamily x:Key="Din">Bahnschrift, Segoe UI</FontFamily>
+    <FontFamily x:Key="Icons">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
+    <SolidColorBrush x:Key="Ink" Color="#F0EEF3" />
+    <SolidColorBrush x:Key="Soft" Color="#C4C1CC" />
+    <SolidColorBrush x:Key="Cap" Color="#17171B" />
+    <SolidColorBrush x:Key="Edge" Color="#060608" />
+    <system:Double x:Key="NameSize" xmlns:system="clr-namespace:System;assembly=System.Runtime">18</system:Double>
+    <GridLength x:Key="NameHeight">45</GridLength>
+    <Thickness x:Key="ChosenFrame">0</Thickness>
+
+    <Style x:Key="Focus">
+      <Setter Property="Control.Template">
+        <Setter.Value>
+          <ControlTemplate>
+            <Border BorderBrush="{StaticResource Ink}" BorderThickness="2" CornerRadius="9" Margin="-5" />
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
     <Style x:Key="Heading" TargetType="TextBlock">
-      <Setter Property="FontFamily" Value="Bahnschrift, Segoe UI" />
-      <Setter Property="FontSize" Value="18" />
-      <Setter Property="Margin" Value="10,0,0,8" />
+      <Setter Property="FontFamily" Value="{StaticResource Din}" />
+      <Setter Property="Foreground" Value="{StaticResource Soft}" />
       <Setter Property="AutomationProperties.HeadingLevel" Value="Level2" />
     </Style>
-    <Style x:Key="Thumbnail" TargetType="RadioButton">
+
+    <!-- A key: it goes down when pressed, and its light leaks around it. -->
+    <Style x:Key="KeyButton" TargetType="Button">
+      <Setter Property="FontFamily" Value="{StaticResource Din}" />
+      <Setter Property="Foreground" Value="{Binding Lit, RelativeSource={RelativeSource AncestorType=Window}}" />
       <Setter Property="Cursor" Value="Hand" />
-      <Setter Property="Foreground" Value="#EFEDF0" />
+      <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}" />
+      <Setter Property="Padding" Value="18,8,18,9" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Grid>
+              <Border x:Name="Light" Background="{TemplateBinding Foreground}" CornerRadius="9" Margin="0,3,0,-3" Opacity="0.5">
+                <Border.Effect>
+                  <BlurEffect Radius="16" RenderingBias="Performance" />
+                </Border.Effect>
+              </Border>
+              <Border Background="{StaticResource Edge}" CornerRadius="7" Margin="0,4,0,-4" />
+              <Border x:Name="Top" Background="{StaticResource Cap}" CornerRadius="7" BorderBrush="#12FFFFFF" BorderThickness="0,1,0,0">
+                <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+              </Border>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Top" Property="Background" Value="#24242B" />
+              </Trigger>
+              <Trigger Property="IsPressed" Value="True">
+                <Setter TargetName="Top" Property="RenderTransform">
+                  <Setter.Value>
+                    <TranslateTransform Y="3" />
+                  </Setter.Value>
+                </Setter>
+                <Setter TargetName="Light" Property="Opacity" Value="0.8" />
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="KeyBox" TargetType="CheckBox">
+      <Setter Property="Foreground" Value="{StaticResource Ink}" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="MinHeight" Value="38" />
+      <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="CheckBox">
+            <StackPanel Orientation="Horizontal" Background="Transparent">
+              <Grid Width="26" Height="24" VerticalAlignment="Center">
+                <Border x:Name="Light" Background="{Binding Lit, RelativeSource={RelativeSource AncestorType=Window}}" CornerRadius="7" Margin="-1,3,-1,-4" Visibility="Collapsed" Opacity="0.65">
+                  <Border.Effect>
+                    <BlurEffect Radius="14" RenderingBias="Performance" />
+                  </Border.Effect>
+                </Border>
+                <Border Background="{StaticResource Edge}" CornerRadius="5" Margin="0,3,0,-3" />
+                <Border x:Name="Top" Background="{StaticResource Cap}" CornerRadius="5" BorderBrush="#74727E" BorderThickness="1" />
+                <TextBlock x:Name="Mark" Text="&#xE73E;" FontFamily="{StaticResource Icons}" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center"
+                           Foreground="{Binding Lit, RelativeSource={RelativeSource AncestorType=Window}}" Visibility="Collapsed" />
+              </Grid>
+              <ContentPresenter Margin="13,0,0,0" VerticalAlignment="Center" />
+            </StackPanel>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Light" Property="Visibility" Value="Visible" />
+                <Setter TargetName="Mark" Property="Visibility" Value="Visible" />
+              </Trigger>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Top" Property="Background" Value="#2A2A32" />
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="NumberBox" TargetType="TextBox">
+      <Setter Property="Width" Value="56" />
+      <Setter Property="Height" Value="32" />
+      <Setter Property="MaxLength" Value="3" />
+      <Setter Property="FontFamily" Value="{StaticResource Din}" />
+      <Setter Property="FontSize" Value="17" />
+      <Setter Property="TextAlignment" Value="Center" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Foreground" Value="{Binding Lit, RelativeSource={RelativeSource AncestorType=Window}}" />
+      <Setter Property="CaretBrush" Value="{StaticResource Ink}" />
+      <Setter Property="SelectionBrush" Value="#8A8894" />
       <Setter Property="FocusVisualStyle" Value="{x:Null}" />
       <Setter Property="Template">
         <Setter.Value>
+          <ControlTemplate TargetType="TextBox">
+            <Grid>
+              <Border Background="#08080A" CornerRadius="6" BorderBrush="#74727E" BorderThickness="1" />
+              <Border x:Name="Ring" BorderBrush="{StaticResource Ink}" BorderThickness="2" CornerRadius="9" Margin="-4" Visibility="Collapsed" />
+              <ScrollViewer x:Name="PART_ContentHost" Margin="4,0" VerticalAlignment="Center" Focusable="False" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden" />
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter TargetName="Ring" Property="Visibility" Value="Visible" />
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style TargetType="controls:LightSlider">
+      <Setter Property="Height" Value="26" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="TickFrequency" Value="5" />
+      <Setter Property="SmallChange" Value="5" />
+      <Setter Property="IsSnapToTickEnabled" Value="True" />
+      <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="controls:LightSlider">
+            <controls:LightRow x:Name="PART_Row" />
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="Theme" TargetType="RadioButton">
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Foreground" Value="{StaticResource Soft}" />
+      <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}" />
+      <Setter Property="Template">
+        <Setter.Value>
           <ControlTemplate TargetType="RadioButton">
-            <StackPanel Background="Transparent">
-              <Border x:Name="Frame" BorderThickness="2" BorderBrush="Transparent" CornerRadius="10" Padding="3">
-                <ContentPresenter />
-              </Border>
-              <TextBlock Text="{TemplateBinding Tag}" FontFamily="Bahnschrift, Segoe UI" FontSize="15" Margin="6,4,0,0" TextWrapping="Wrap" />
-            </StackPanel>
+            <Grid Background="Transparent">
+              <Grid.RowDefinitions>
+                <RowDefinition />
+                <RowDefinition Height="{DynamicResource NameHeight}" />
+              </Grid.RowDefinitions>
+              <ContentPresenter x:Name="Lights" Opacity="0.88" />
+              <Border x:Name="Frame" BorderBrush="{StaticResource Ink}" BorderThickness="0" CornerRadius="5" Margin="-5" />
+              <TextBlock x:Name="Label" Grid.Row="1" Text="{TemplateBinding Tag}" FontFamily="{StaticResource Din}" FontSize="13" Margin="1,9,0,0" TextWrapping="Wrap" />
+            </Grid>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="Frame" Property="BorderBrush" Value="#6B6871" />
+                <Setter TargetName="Lights" Property="Opacity" Value="1" />
+                <Setter Property="Foreground" Value="{StaticResource Ink}" />
               </Trigger>
               <Trigger Property="IsChecked" Value="True">
-                <Setter TargetName="Frame" Property="BorderBrush" Value="#EFEDF0" />
+                <Setter TargetName="Lights" Property="Opacity" Value="1" />
+                <Setter TargetName="Frame" Property="BorderThickness" Value="{DynamicResource ChosenFrame}" />
+                <Setter TargetName="Label" Property="FontSize" Value="{DynamicResource NameSize}" />
+                <Setter Property="Foreground" Value="{StaticResource Ink}" />
               </Trigger>
-              <Trigger Property="IsKeyboardFocused" Value="True">
-                <Setter TargetName="Frame" Property="Background" Value="#8F8B96" />
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="CaptionButton" TargetType="Button">
+      <Setter Property="Width" Value="46" />
+      <Setter Property="Focusable" Value="False" />
+      <Setter Property="Foreground" Value="{StaticResource Ink}" />
+      <Setter Property="FontFamily" Value="{StaticResource Icons}" />
+      <Setter Property="FontSize" Value="10" />
+      <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True" />
+      <Setter Property="Tag" Value="#2EFFFFFF" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Grid Background="Transparent">
+              <Border x:Name="Back" Background="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Visibility="Hidden" />
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Back" Property="Visibility" Value="Visible" />
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
@@ -42,89 +220,89 @@
     </Style>
   </Window.Resources>
 
-  <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
-    <StackPanel Margin="28,24,28,24">
-      <Grid>
-        <local:KeyboardView x:Name="Glow" Look="Glow">
-          <local:KeyboardView.Effect>
-            <BlurEffect Radius="14" RenderingBias="Performance" />
-          </local:KeyboardView.Effect>
-        </local:KeyboardView>
-        <local:KeyboardView x:Name="Caps" Look="Caps" AutomationProperties.Name="Ce que montre le clavier" />
-      </Grid>
+  <Grid x:Name="Root" ClipToBounds="True">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="34" />
+      <RowDefinition />
+    </Grid.RowDefinitions>
+    <Canvas Grid.RowSpan="2">
+      <drawing:RoomView x:Name="Room" />
+    </Canvas>
 
-      <Grid Margin="0,20,0,0">
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="*" />
-          <ColumnDefinition Width="40" />
-          <ColumnDefinition Width="380" />
-        </Grid.ColumnDefinitions>
-        <StackPanel>
-          <TextBlock x:Name="EffectName" FontFamily="Bahnschrift, Segoe UI" FontWeight="SemiBold" FontSize="32" />
-          <TextBlock x:Name="EffectText" TextWrapping="Wrap" Margin="0,4,0,0" />
-          <TextBlock x:Name="Status" TextWrapping="Wrap" Foreground="#B3AFB8" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite" />
-          <Button x:Name="PauseButton" Margin="0,14,0,0" Padding="16,8" HorizontalAlignment="Left" Click="OnPauseClick" />
-        </StackPanel>
-        <Grid Grid.Column="2">
-          <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="Auto" />
-            <ColumnDefinition Width="*" />
-            <ColumnDefinition Width="58" />
-          </Grid.ColumnDefinitions>
-          <Grid.RowDefinitions>
-            <RowDefinition Height="40" />
-            <RowDefinition Height="40" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-          </Grid.RowDefinitions>
-          <TextBlock Text="Vitesse" VerticalAlignment="Center" />
-          <Slider x:Name="Speed" Grid.Column="1" Margin="16,0" Minimum="25" Maximum="200" TickFrequency="5" IsSnapToTickEnabled="True"
-                  LargeChange="25" SmallChange="5" VerticalAlignment="Center" ValueChanged="OnSettingChanged" AutomationProperties.Name="Vitesse" />
-          <TextBlock x:Name="SpeedText" Grid.Column="2" VerticalAlignment="Center" TextAlignment="Right" />
-          <TextBlock Grid.Row="1" Text="Luminosité" VerticalAlignment="Center" />
-          <Slider x:Name="Light" Grid.Row="1" Grid.Column="1" Margin="16,0" Minimum="20" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True"
-                  LargeChange="20" SmallChange="5" VerticalAlignment="Center" ValueChanged="OnSettingChanged" AutomationProperties.Name="Luminosité" />
-          <TextBlock x:Name="LightText" Grid.Row="1" Grid.Column="2" VerticalAlignment="Center" TextAlignment="Right" />
-          <CheckBox x:Name="RippleBox" Grid.Row="2" Grid.ColumnSpan="3" Margin="0,6,0,0" Content="Ondulation à chaque touche" Checked="OnSettingToggled" Unchecked="OnSettingToggled" />
-          <CheckBox x:Name="StartupBox" Grid.Row="3" Grid.ColumnSpan="3" Margin="0,2,0,0" Content="Démarrer avec Windows" Checked="OnStartupToggled" Unchecked="OnStartupToggled" />
-          <StackPanel Grid.Row="4" Grid.ColumnSpan="3" Margin="0,2,0,0">
-            <StackPanel Orientation="Horizontal">
-              <CheckBox x:Name="RotateBox" VerticalAlignment="Center" Content="Changer de thème toutes les" Checked="OnRotateToggled" Unchecked="OnRotateToggled"
-                        AutomationProperties.Name="Changer de thème automatiquement" AutomationProperties.HelpText="Au hasard parmi les classiques." />
-              <TextBox x:Name="RotationMinutes" Width="96" MaxLength="3" Margin="10,0,0,0" VerticalAlignment="Center" VerticalContentAlignment="Center"
-                       KeyDown="OnRotationKeyDown" LostKeyboardFocus="OnRotationLeft" AutomationProperties.Name="Durée de chaque thème, en minutes" />
-              <TextBlock Text="min" VerticalAlignment="Center" Margin="8,0,0,0" />
-            </StackPanel>
-            <TextBlock Text="Au hasard parmi les classiques. Un thème réactif reste en place." TextWrapping="Wrap" FontSize="12.5" Foreground="#B3AFB8" Margin="28,2,0,0" />
-          </StackPanel>
-          <StackPanel Grid.Row="5" Grid.ColumnSpan="3" Orientation="Horizontal" Margin="0,10,0,0">
-            <TextBlock Text="Minuteur" VerticalAlignment="Center" Margin="0,0,16,0" />
-            <TextBox x:Name="TimerMinutes" Width="96" MaxLength="3" VerticalAlignment="Center" VerticalContentAlignment="Center"
-                     KeyDown="OnTimerKeyDown" AutomationProperties.Name="Durée du minuteur, en minutes" />
-            <TextBlock x:Name="TimerUnit" Text="min" VerticalAlignment="Center" Margin="8,0,0,0" />
-            <TextBlock x:Name="TimerText" VerticalAlignment="Center" FontFamily="Bahnschrift, Segoe UI" FontSize="20" MinWidth="64" />
-            <Button x:Name="TimerButton" Margin="16,0,0,0" Padding="16,6" Click="OnTimerClick" PreviewKeyDown="OnTimerButtonKeyDown" />
-          </StackPanel>
-        </Grid>
-      </Grid>
+    <DockPanel>
+      <Button x:Name="CloseButton" DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Tag="#C42B1C" Content="&#xE8BB;" Click="OnCloseClick" AutomationProperties.Name="Fermer" ToolTip="Fermer" />
+      <Button x:Name="MaximizeButton" DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Click="OnMaximizeClick" />
+      <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Content="&#xE921;" Click="OnMinimizeClick" AutomationProperties.Name="Réduire" ToolTip="Réduire" />
+      <TextBlock Text="Luminator" FontSize="12.5" Foreground="{StaticResource Soft}" Margin="16,0,0,0" VerticalAlignment="Center" />
+    </DockPanel>
 
-      <Grid Margin="-8,20,-8,0">
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="5*" />
-          <ColumnDefinition Width="20" />
-          <ColumnDefinition Width="*" />
-        </Grid.ColumnDefinitions>
+    <ScrollViewer x:Name="Scroller" Grid.Row="1" VerticalScrollBarVisibility="Auto" Focusable="False" ScrollChanged="OnScrollChanged">
+      <Grid x:Name="Page">
         <Grid.RowDefinitions>
           <RowDefinition Height="Auto" />
           <RowDefinition Height="Auto" />
+          <RowDefinition Height="*" />
         </Grid.RowDefinitions>
-        <TextBlock Text="Classiques" Style="{StaticResource Heading}" />
-        <UniformGrid x:Name="Classics" Grid.Row="1" Columns="5" VerticalAlignment="Top" />
-        <TextBlock Grid.Column="2" Text="Réactifs" Style="{StaticResource Heading}" />
-        <UniformGrid x:Name="Reactives" Grid.Row="1" Grid.Column="2" Columns="1" VerticalAlignment="Top" />
+        <drawing:KeyboardView x:Name="Board" AutomationProperties.Name="Ce que montre le clavier" />
+
+        <Grid x:Name="Desk" Grid.Row="1" Margin="48,20,48,0">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition x:Name="AboutColumn" Width="1.15*" />
+            <ColumnDefinition x:Name="Gutter" Width="48" />
+            <ColumnDefinition x:Name="MiddleColumn" Width="0.9*" />
+            <ColumnDefinition x:Name="LastGutter" Width="48" />
+            <ColumnDefinition x:Name="LastColumn" Width="1.05*" MinWidth="352" />
+          </Grid.ColumnDefinitions>
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+          </Grid.RowDefinitions>
+
+          <StackPanel x:Name="About" Grid.RowSpan="2">
+            <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="-3,0,0,4">
+              <TextBlock x:Name="EffectName" FontFamily="{StaticResource Din}" FontWeight="Light" FontSize="60" AutomationProperties.HeadingLevel="Level1" />
+            </Viewbox>
+            <TextBlock x:Name="EffectText" TextWrapping="Wrap" MaxWidth="390" HorizontalAlignment="Left" />
+            <TextBlock x:Name="Status" TextWrapping="Wrap" FontSize="14" MinHeight="19" Foreground="{StaticResource Soft}" Margin="0,6,0,0" AutomationProperties.LiveSetting="Polite" />
+            <Button x:Name="PauseButton" Style="{StaticResource KeyButton}" MinWidth="190" Margin="0,18,0,6" HorizontalAlignment="Left" Click="OnPauseClick" />
+          </StackPanel>
+
+          <StackPanel x:Name="Sliders" Grid.Column="2">
+            <DockPanel x:Name="SpeedLine" Margin="0,0,0,7">
+              <TextBlock x:Name="SpeedText" DockPanel.Dock="Right" FontFamily="{StaticResource Din}" />
+              <TextBlock Text="Vitesse" />
+            </DockPanel>
+            <controls:LightSlider x:Name="Speed" Minimum="25" Maximum="200" LargeChange="25" ValueChanged="OnSettingChanged" AutomationProperties.Name="Vitesse" />
+            <DockPanel Margin="0,20,0,7">
+              <TextBlock x:Name="LightText" DockPanel.Dock="Right" FontFamily="{StaticResource Din}" />
+              <TextBlock Text="Luminosité" />
+            </DockPanel>
+            <controls:LightSlider x:Name="Light" Minimum="20" Maximum="100" LargeChange="20" ValueChanged="OnSettingChanged" AutomationProperties.Name="Luminosité" />
+          </StackPanel>
+
+          <StackPanel x:Name="Choices" Grid.Column="4" Margin="0,-8,0,0">
+            <CheckBox x:Name="RippleBox" Style="{StaticResource KeyBox}" HorizontalAlignment="Left" Content="Ondulation à chaque touche" Checked="OnSettingToggled" Unchecked="OnSettingToggled" />
+            <StackPanel Orientation="Horizontal">
+              <CheckBox x:Name="RotateBox" Style="{StaticResource KeyBox}" Content="Changer de thème toutes les" Checked="OnRotateToggled" Unchecked="OnRotateToggled"
+                        AutomationProperties.Name="Changer de thème automatiquement" AutomationProperties.HelpText="Au hasard parmi les classiques." />
+              <TextBox x:Name="RotationMinutes" Style="{StaticResource NumberBox}" Margin="10,0,0,0" KeyDown="OnRotationKeyDown" LostKeyboardFocus="OnRotationLeft"
+                       AutomationProperties.Name="Durée de chaque thème, en minutes" />
+              <TextBlock Text="min" VerticalAlignment="Center" Margin="9,0,0,0" />
+            </StackPanel>
+            <TextBlock Text="Au hasard parmi les classiques.&#x0A;Un thème réactif reste en place." TextWrapping="Wrap" FontSize="12.5" Foreground="{StaticResource Soft}" Margin="39,0,0,5" />
+            <CheckBox x:Name="StartupBox" Style="{StaticResource KeyBox}" HorizontalAlignment="Left" Content="Démarrer avec Windows" Checked="OnStartupToggled" Unchecked="OnStartupToggled" />
+            <StackPanel Orientation="Horizontal" Height="46" Margin="0,4,0,0">
+              <TextBlock Text="Minuteur" VerticalAlignment="Center" Margin="0,0,13,0" />
+              <TextBox x:Name="TimerMinutes" Style="{StaticResource NumberBox}" KeyDown="OnTimerKeyDown" AutomationProperties.Name="Durée du minuteur, en minutes" />
+              <TextBlock x:Name="TimerUnit" Text="min" VerticalAlignment="Center" Margin="9,0,0,0" />
+              <TextBlock x:Name="TimerText" VerticalAlignment="Center" FontFamily="{StaticResource Din}" FontWeight="Light" FontSize="38" MinWidth="92" />
+              <Button x:Name="TimerButton" Style="{StaticResource KeyButton}" Margin="17,0,0,0" VerticalAlignment="Center" Click="OnTimerClick" PreviewKeyDown="OnTimerButtonKeyDown" />
+            </StackPanel>
+          </StackPanel>
+        </Grid>
+
+        <controls:ThemeShelf x:Name="Shelf" Grid.Row="2" Margin="48,24,48,16" VerticalAlignment="Bottom" />
       </Grid>
-    </StackPanel>
-  </ScrollViewer>
+    </ScrollViewer>
+  </Grid>
 </Window>
