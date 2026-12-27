@@ -200,3 +200,110 @@ internal sealed class Lava : IEffect
         }
     }
 }
+
+/// <summary>Random colours shot from the middle, each one to a dark key: first all around, then closer and closer.</summary>
+internal sealed class Projections : IEffect
+{
+    private const double CenterX = KeyLayout.Width / 2, CenterY = 3.1;
+    private const double Every = 0.17, Speed = 30, Hold = 1.2, Fade = 0.7, Pause = 0.4; // seconds, key widths per second
+    private const double Rest = 1; // seconds between two colours crossing the same key: never more than 3 flashes a second, even at 200 %
+
+    private static readonly Vector3 Dark = Rgb(3, 3, 7), White = Rgb(255, 255, 255);
+    private static readonly int[] Ring = Rings();
+
+    private struct Cell { public Vector3 Color; public bool Lit, Wanted; public double At, Crossed; public Bolt? Bolt; }
+
+    private sealed class Bolt { public required Key Key; public Vector3 Color; public double Ux, Uy, Length, Gone; }
+
+    private readonly Cell[] cells = new Cell[KeyLayout.Keys.Count];
+    private readonly List<Bolt> bolts = [];
+    private readonly List<Key> outer = [];
+    private long seed = 4000;
+    private double next, full, hue;
+
+    public void Render(in FrameInput frame, Span<Vector3> colors)
+    {
+        double t = frame.Time;
+        if (Array.TrueForAll(cells, c => c.Lit))
+        {
+            full += frame.Delta;
+            if (full > Hold + Fade + Pause) { Array.Clear(cells); full = 0; next = 0; }
+        }
+        else
+        {
+            next -= frame.Delta;
+            while (next <= 0) { Shoot(); next += Every; }
+        }
+        foreach (var b in bolts)
+        {
+            b.Gone += Speed * frame.Delta;
+            if (b.Gone < b.Length) continue;
+            ref var reached = ref cells[b.Key.Index];
+            (reached.Color, reached.Lit, reached.At) = (b.Color, true, t);
+        }
+        bolts.RemoveAll(b => b.Gone >= b.Length);
+
+        double lit = 1 - Clamp((full - Hold) / Fade);
+        foreach (var k in KeyLayout.Keys)
+        {
+            ref var cell = ref cells[k.Index];
+            var c = cell.Lit ? Mix(Dark, cell.Color, lit) : Dark;
+            if (cell.Lit) c = Mix(c, White, 0.75 * Clamp(1 - (t - cell.At) / 0.3)); // arrival
+            foreach (var b in bolts)
+            {
+                double x = k.X - CenterX, y = k.Y - CenterY, along = x * b.Ux + y * b.Uy, behind = b.Gone - along;
+                double across = Math.Max(0, Math.Abs(x * b.Uy - y * b.Ux) - (k.Width - 1) / 2 * Math.Abs(b.Uy));
+                if (along < -0.6 || across > 0.75 || behind < -0.5) continue;
+                if (cell.Bolt != b)
+                {
+                    if (cell.Bolt != null && t - cell.Crossed < Rest) continue;
+                    (cell.Bolt, cell.Crossed) = (b, t);
+                }
+                c = Mix(c, b.Color, (behind < 0 ? 1 : Math.Exp(-behind * 0.55)) * (1 - across * 0.6));
+            }
+            colors[k.Index] = c;
+        }
+    }
+
+    private void Shoot()
+    {
+        outer.Clear();
+        foreach (var k in KeyLayout.Keys)
+        {
+            if (cells[k.Index].Lit || cells[k.Index].Wanted) continue;
+            if (outer.Count > 0 && Ring[k.Index] < Ring[outer[0].Index]) outer.Clear();
+            if (outer.Count == 0 || Ring[k.Index] == Ring[outer[0].Index]) outer.Add(k);
+        }
+        if (outer.Count == 0) return;
+        var key = outer[(int)(Hash(seed++) * outer.Count)];
+        double dx = key.X - CenterX, dy = key.Y - CenterY, length = Math.Max(0.01, Math.Sqrt(dx * dx + dy * dy));
+        cells[key.Index].Wanted = true;
+        bolts.Add(new Bolt { Key = key, Color = Vivid(), Ux = dx / length, Uy = dy / length, Length = length });
+    }
+
+    private Vector3 Vivid()
+    {
+        hue = (hue + 70 + Hash(seed++) * 220) % 360; // never close to the previous one
+        return Rgb(Channel(5), Channel(3), Channel(1));
+
+        float Channel(int n)
+        {
+            double k = (n + hue / 60) % 6;
+            return (float)(255 * (1 - Clamp(Math.Min(k, 4 - k))));
+        }
+    }
+
+    /// <summary>How far each key is from the border, counted in keys: 0 all around the keyboard.</summary>
+    private static int[] Rings()
+    {
+        var rings = new int[KeyLayout.Keys.Count];
+        for (int row = 0; row < KeyLayout.Rows; row++)
+        {
+            // the tall keys of the row above count too: numpad + stands between 6 and the border
+            var line = KeyLayout.Keys.Where(k => k.Row == row || (k.Row == row - 1 && k.Height > 1)).OrderBy(k => k.X).ToList();
+            for (int i = 0; i < line.Count; i++)
+                if (line[i].Row == row) rings[line[i].Index] = Math.Min(Math.Min(row, KeyLayout.Rows - 1 - row), Math.Min(i, line.Count - 1 - i));
+        }
+        return rings;
+    }
+}
