@@ -2,9 +2,9 @@
 
 Des effets lumineux faits maison pour le clavier Razer Ornata Chroma (AZERTY), dans un petit programme Windows posé à côté de l’horloge.
 
-Huit effets : Feu de camp, Aurore boréale, Pluie d’orage, Océan, Nuit étoilée, Lampe à lave, Traces de chaleur (les touches utilisées chauffent) et Égaliseur (suit le son du PC).
+Neuf effets : Feu de camp, Aurore boréale, Pluie d’orage, Océan, Nuit étoilée, Lampe à lave, Projections (des couleurs partent du centre et remplissent le clavier), Traces de chaleur (les touches utilisées chauffent) et Égaliseur (suit le son du PC).
 
-![La fenêtre de Luminator : le clavier en direct avec l’effet Océan, les réglages et les huit effets animés](docs/fenetre.png)
+![La fenêtre de Luminator : le clavier en direct avec l’effet Océan, les réglages et les neuf effets animés](docs/fenetre.png)
 
 ## Utiliser
 
@@ -13,7 +13,7 @@ Huit effets : Feu de camp, Aurore boréale, Pluie d’orage, Océan, Nuit étoi
 - **Minuteur** : les touches F12 à F1 s’éteignent une à une par-dessus l’effet. À la fin, tout le clavier clignote en blanc pendant 10 secondes et Windows affiche une notification. En pause, il n’y a que la notification. Quitter Luminator arrête le minuteur.
 - Fermer la fenêtre laisse l’effet tourner.
 
-![Un minuteur en cours sur l’effet Aurore boréale : il reste 37 secondes, les touches F9 à F12 sont déjà éteintes](docs/minuteur.png)
+![Un minuteur en cours sur l’effet Aurore boréale : il reste 41 secondes, les touches F9 à F12 sont déjà éteintes](docs/minuteur.png)
 
 Si Synapse éteint le clavier quand le PC est inactif, il l’éteint aussi avec Luminator. Ce délai se règle dans Synapse.
 

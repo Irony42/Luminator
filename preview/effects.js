@@ -217,6 +217,72 @@
     };
   }
 
+  // How far each key is from the border, counted in keys: 0 all around the keyboard.
+  const RING = new Map();
+  for (let row = 0; row < 6; row++) {
+    // the tall keys of the row above count too: numpad + stands between 6 and the border
+    const line = KEYS.filter((k) => k.row === row || (k.row === row - 1 && k.h > 1)).sort((a, b) => a.x - b.x);
+    line.forEach((k, i) => { if (k.row === row) RING.set(k, Math.min(row, 5 - row, i, line.length - 1 - i)); });
+  }
+
+  function projections() {
+    const cx = WIDTH / 2, cy = 3.1, DARK = [3, 3, 7], WHITE = [255, 255, 255];
+    const EVERY = 0.17, SPEED = 30, HOLD = 1.2, FADE = 0.7, PAUSE = 0.4; // seconds, key widths per second
+    const REST = 1; // seconds between two colours crossing the same key: never more than 3 flashes a second, even at 200 %
+    const empty = () => KEYS.map(() => ({ color: null, wanted: false, at: 0, bolt: null, crossed: 0 }));
+    let bolts = [], cells = empty();
+    let seed = 4000, next = 0, full = 0, hue = 0;
+
+    const vivid = () => {
+      hue = (hue + 70 + hash(seed++) * 220) % 360; // never close to the previous one
+      const channel = (n) => { const k = (n + hue / 60) % 6; return 255 * (1 - clamp(Math.min(k, 4 - k))); };
+      return [channel(5), channel(3), channel(1)];
+    };
+    const shoot = () => {
+      const free = KEYS.filter((k) => !cells[k.index].color && !cells[k.index].wanted);
+      if (!free.length) return;
+      const ring = Math.min(...free.map((k) => RING.get(k)));
+      const outer = free.filter((k) => RING.get(k) === ring);
+      const key = outer[Math.floor(hash(seed++) * outer.length)];
+      const dx = key.x - cx, dy = key.y - cy, length = Math.max(0.01, Math.hypot(dx, dy));
+      cells[key.index].wanted = true;
+      bolts.push({ key, color: vivid(), ux: dx / length, uy: dy / length, length, gone: 0 });
+    };
+
+    return ({ t, dt }, set) => {
+      if (cells.every((c) => c.color)) {
+        full += dt;
+        if (full > HOLD + FADE + PAUSE) { cells = empty(); full = 0; next = 0; }
+      } else {
+        next -= dt;
+        while (next <= 0) { shoot(); next += EVERY; }
+      }
+      for (const b of bolts) {
+        b.gone += SPEED * dt;
+        if (b.gone >= b.length) Object.assign(cells[b.key.index], { color: b.color, at: t });
+      }
+      bolts = bolts.filter((b) => b.gone < b.length);
+
+      const lit = 1 - clamp((full - HOLD) / FADE);
+      for (const k of KEYS) {
+        const cell = cells[k.index];
+        let c = cell.color ? mixColor(DARK, cell.color, lit) : DARK;
+        if (cell.color) c = mixColor(c, WHITE, 0.75 * clamp(1 - (t - cell.at) / 0.3)); // arrival
+        for (const b of bolts) {
+          const x = k.x - cx, y = k.y - cy, along = x * b.ux + y * b.uy, behind = b.gone - along;
+          const across = Math.max(0, Math.abs(x * b.uy - y * b.ux) - ((k.w - 1) / 2) * Math.abs(b.uy));
+          if (along < -0.6 || across > 0.75 || behind < -0.5) continue;
+          if (cell.bolt !== b) {
+            if (cell.bolt && t - cell.crossed < REST) continue;
+            cell.bolt = b; cell.crossed = t;
+          }
+          c = mixColor(c, b.color, (behind < 0 ? 1 : Math.exp(-behind * 0.55)) * (1 - across * 0.6));
+        }
+        set(k, c);
+      }
+    };
+  }
+
   const LAVA = [[0, [5, 0, 26]], [0.35, [26, 0, 58]], [0.6, [225, 12, 45]], [0.82, [255, 65, 5]], [1, [255, 135, 15]]];
   function lava() {
     const blobs = Array.from({ length: 6 }, (_, i) => ({ x: 1.5 + i * 3.9, p: hash(i + 80) * 6.3, s: 0.22 + hash(i + 90) * 0.2, r: 1.4 + hash(i + 70) * 0.9 }));
@@ -341,6 +407,7 @@
     { id: 'ocean', name: 'Océan', group: 'ambiance', create: ocean, text: 'La houle traverse le clavier, avec un peu d’écume sur les crêtes.' },
     { id: 'nuit', name: 'Nuit étoilée', group: 'ambiance', create: night, text: 'Les touches scintillent une à une, et une étoile filante passe parfois. Le plus discret du lot.' },
     { id: 'lave', name: 'Lampe à lave', group: 'ambiance', create: lava, text: 'De grosses bulles rouges et orange montent, se rejoignent et se séparent.' },
+    { id: 'projections', name: 'Projections', group: 'ambiance', create: projections, text: 'Des couleurs au hasard partent du centre et allument les touches une à une, des bords vers le milieu.' },
     { id: 'ondulation', name: 'Ondulation', group: 'frappe', create: ripple, reactive: true, text: 'Chaque touche enfoncée lance un cercle de lumière, comme un caillou dans l’eau.' },
     { id: 'chaleur', name: 'Traces de chaleur', group: 'frappe', create: heatmap, reactive: true, text: 'Les touches que tu utilises chauffent du bleu au rouge, puis refroidissent.' },
     { id: 'temperature', name: 'Température du PC', group: 'utile', create: temperature, text: 'Jauge du processeur sur les touches F, de la carte graphique sur les chiffres. Le reste prend la couleur du plus chaud.' },
