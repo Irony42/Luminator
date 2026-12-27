@@ -9,7 +9,7 @@ Douze effets, en deux catégories :
 
 Luminator peut aussi changer de thème tout seul, au hasard parmi les classiques, avec un délai au choix, de 1 à 600 minutes.
 
-![La fenêtre de Luminator : le clavier en direct avec l’effet Océan, les réglages et les douze effets animés](docs/fenetre.png)
+![La fenêtre de Luminator : le clavier en direct éclaire toute la fenêtre avec le thème Aurore boréale, au-dessus des réglages et du ruban des douze thèmes animés](docs/fenetre.jpg)
 
 ## Utiliser
 
@@ -18,7 +18,7 @@ Luminator peut aussi changer de thème tout seul, au hasard parmi les classiques
 - **Minuteur** : les touches F12 à F1 s’éteignent une à une par-dessus l’effet. À la fin, tout le clavier clignote en blanc pendant 10 secondes et Windows affiche une notification. En pause, il n’y a que la notification. Quitter Luminator arrête le minuteur.
 - Fermer la fenêtre laisse l’effet tourner.
 
-![Un minuteur en cours sur l’effet Aurore boréale : il reste 42 secondes, les touches F10 à F12 sont éteintes et F9 s’éteint](docs/minuteur.png)
+![Un minuteur en cours sur le thème Feu de camp : il reste 44 secondes, les touches F10 à F12 sont éteintes et F9 s’éteint](docs/minuteur.jpg)
 
 Si Synapse éteint le clavier quand le PC est inactif, il l’éteint aussi avec Luminator. Ce délai se règle dans Synapse.
 

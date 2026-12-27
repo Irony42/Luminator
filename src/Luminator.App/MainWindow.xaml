@@ -8,7 +8,7 @@
         WindowStartupLocation="CenterScreen" Background="#050508" Foreground="#F0EEF3"
         FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="15" UseLayoutRounding="True">
   <WindowChrome.WindowChrome>
-    <WindowChrome CaptionHeight="34" ResizeBorderThickness="6" GlassFrameThickness="-1" CornerRadius="0" UseAeroCaptionButtons="False" />
+    <WindowChrome CaptionHeight="34" ResizeBorderThickness="6" GlassFrameThickness="0,0,0,1" CornerRadius="0" UseAeroCaptionButtons="False" />
   </WindowChrome.WindowChrome>
 
   <!-- "Lit" is the colour of the current light: every control follows it. -->
@@ -94,7 +94,7 @@
                   </Border.Effect>
                 </Border>
                 <Border Background="{StaticResource Edge}" CornerRadius="5" Margin="0,3,0,-3" />
-                <Border x:Name="Top" Background="{StaticResource Cap}" CornerRadius="5" BorderBrush="#30FFFFFF" BorderThickness="1" />
+                <Border x:Name="Top" Background="{StaticResource Cap}" CornerRadius="5" BorderBrush="#74727E" BorderThickness="1" />
                 <TextBlock x:Name="Mark" Text="&#xE73E;" FontFamily="{StaticResource Icons}" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center"
                            Foreground="{Binding Lit, RelativeSource={RelativeSource AncestorType=Window}}" Visibility="Collapsed" />
               </Grid>
@@ -131,7 +131,7 @@
         <Setter.Value>
           <ControlTemplate TargetType="TextBox">
             <Grid>
-              <Border Background="#08080A" CornerRadius="6" BorderBrush="#26FFFFFF" BorderThickness="1" />
+              <Border Background="#08080A" CornerRadius="6" BorderBrush="#74727E" BorderThickness="1" />
               <Border x:Name="Ring" BorderBrush="{StaticResource Ink}" BorderThickness="2" CornerRadius="9" Margin="-4" Visibility="Collapsed" />
               <ScrollViewer x:Name="PART_ContentHost" Margin="4,0" VerticalAlignment="Center" Focusable="False" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden" />
             </Grid>

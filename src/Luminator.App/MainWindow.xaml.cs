@@ -41,7 +41,7 @@ public partial class MainWindow : Window
     private (string Effect, bool Live) source;
     private double lastTick, nextKey, problemUntil, fade = 1;
     private float power = 1;
-    private bool loading, evenTick;
+    private bool loading, evenTick, roomQueued;
     private int shownMinutes, shownRotation;
 
     public MainWindow(App app)
@@ -117,7 +117,7 @@ public partial class MainWindow : Window
         double zoom = Math.Clamp(Math.Min(Scroller.ActualWidth / 1400, Scroller.ActualHeight / 1000), 1, 2);
         double width = Scroller.ActualWidth / zoom, height = Scroller.ActualHeight / zoom;
         Page.LayoutTransform = new ScaleTransform(zoom, zoom);
-        Page.MinHeight = height;
+        Page.MinHeight = zoom > 1 ? Math.Floor(height) - 1 : height; // rounded up, it would show a scroll bar
         foreach (var theme in themes) theme.Wall.Zoom = zoom;
         Board.Zoom = zoom;
         bool wide = width >= WideWindow;
@@ -146,11 +146,20 @@ public partial class MainWindow : Window
         Resources["ChosenFrame"] = new Thickness(wide ? 0 : 2);
         // The ribbon takes the room left in a tall window.
         Shelf.ThemeHeight = wide ? 45 + Math.Clamp(168 + (height - 850) * 0.5, 130, 380) : 126;
+        QueueRoom();
+    }
+
+    /// <summary>Once per change of size: the light of the room takes a few milliseconds to work out.</summary>
+    private void QueueRoom()
+    {
+        if (roomQueued) return;
+        roomQueued = true;
         Dispatcher.BeginInvoke(PlaceRoom, DispatcherPriority.Loaded);
     }
 
     private void PlaceRoom()
     {
+        roomQueued = false;
         if (Scroller.ActualWidth < 1) return;
         var place = Board.TransformToAncestor(Scroller);
         var down = new Vector(0, Scroller.VerticalOffset + 34);
@@ -162,7 +171,7 @@ public partial class MainWindow : Window
     private void OnScrollChanged(object sender, ScrollChangedEventArgs e)
     {
         Canvas.SetTop(Room, -Scroller.VerticalOffset);
-        if (e.ExtentHeightChange != 0) Dispatcher.BeginInvoke(PlaceRoom, DispatcherPriority.Loaded);
+        if (e.ExtentHeightChange != 0) QueueRoom();
     }
 
     private void UpdateTimer()
@@ -215,7 +224,9 @@ public partial class MainWindow : Window
             sum += c * share;
             total += share;
         }
-        var target = live ? LightColors.Vivid(sum / total) : new Vector3(170, 170, 180);
+        var strongestLight = sum / total;
+        // In the dark, between two flashes, the controls keep their colour.
+        var target = live ? Vector3.Lerp(accent, LightColors.Vivid(strongestLight), MathF.Min(1, LightColors.Strongest(strongestLight) / 40)) : new Vector3(170, 170, 180);
         accent = Vector3.Lerp(accent, target, 1 - MathF.Exp((float)delta * -2.5f));
         LightColors.Set(Lit, accent);
 

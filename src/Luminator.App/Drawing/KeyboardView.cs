@@ -15,17 +15,18 @@ namespace Luminator.App.Drawing;
 public sealed class KeyboardView : FrameworkElement
 {
     private const double CapHeight = 0.44, Narrow = MainWindow.WideWindow;
-    private const int Walls = 3;
+    private const int FewSlices = 4, ManySlices = 12;
 
     private static readonly Typeface Letters = new(new FontFamily("Bahnschrift, Segoe UI Symbol, Segoe UI"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
     private static readonly Vector3 White = new(255), Wall = new(7, 7, 9), Top = new(21, 21, 25), Edge = new(40, 40, 46), Unlit = new(52, 52, 58);
 
-    private sealed record Paint(SolidColorBrush Light, SolidColorBrush[] Walls, SolidColorBrush Top, SolidColorBrush Edge, SolidColorBrush Legend);
+    private sealed record Paint(SolidColorBrush Light, SolidColorBrush[] Sides, SolidColorBrush Top, SolidColorBrush Edge, SolidColorBrush Legend);
 
-    private readonly Paint[] paints = [.. KeyLayout.Keys.Select(_ => new Paint(new(), [.. Enumerable.Range(0, Walls).Select(_ => new SolidColorBrush())], new(), new(), new()))];
+    private readonly Paint[] paints = [.. KeyLayout.Keys.Select(_ => new Paint(new(), [.. Enumerable.Range(0, ManySlices).Select(_ => new SolidColorBrush())], new(), new(), new()))];
     private readonly DrawingVisual body = new(), halo = new(), glow = new(), caps = new();
     private readonly DrawingVisual shadow = new() { Opacity = 0.85, Offset = new Vector(0, 16), CacheMode = new BitmapCache(0.5) };
     private readonly Visual[] layers;
+    private int slices = FewSlices; // the sides of a key, from bottom to top; more of them when it is drawn large
     private LightMap? map;
     private Perspective? view;
     private (Size Size, double Widest, double Zoom) drawn;
@@ -59,7 +60,7 @@ public sealed class KeyboardView : FrameworkElement
             var paint = paints[i];
             float power = LightColors.Strongest(c) / 255;
             LightColors.Set(paint.Light, c);
-            for (int wall = 0; wall < Walls; wall++) LightColors.Set(paint.Walls[wall], Vector3.Lerp(Wall, c, 0.42f - wall * 0.15f));
+            for (int slice = 0; slice < slices; slice++) LightColors.Set(paint.Sides[slice], Vector3.Lerp(Wall, c, 0.42f - 0.36f * slice / slices));
             LightColors.Set(paint.Top, Vector3.Lerp(Top, c, 0.1f));
             LightColors.Set(paint.Edge, Vector3.Lerp(Edge, c, 0.3f));
             LightColors.Set(paint.Legend, Vector3.Lerp(Vector3.Lerp(Unlit, c, MathF.Min(1, power * 1.6f)), White, 0.3f * power));
@@ -105,6 +106,7 @@ public sealed class KeyboardView : FrameworkElement
     private void Draw(Size size)
     {
         view = Look(size.Width);
+        slices = view.Unit * Zoom > 70 ? ManySlices : FewSlices;
         double unit = view.Unit, dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
         using (var dc = shadow.RenderOpen()) dc.DrawGeometry(Brushes.Black, null, view.Case(lower: true));
         shadow.Effect = new BlurEffect { Radius = Math.Min(100, 60 * Zoom) };
@@ -146,14 +148,12 @@ public sealed class KeyboardView : FrameworkElement
     private void DrawCap(DrawingContext dc, Key key, double dpi)
     {
         var paint = paints[key.Index];
-        // The sides are slices, close enough to look smooth at this size.
-        int slices = Math.Clamp((int)(view!.Unit * Zoom / 14), Walls, 12);
         for (int slice = 0; slice < slices; slice++)
         {
             double up = slice / (double)slices;
-            dc.DrawGeometry(paint.Walls[slice * Walls / slices], null, view.Key(key, 0.05 + up * 0.075, CapHeight * up, 0.12));
+            dc.DrawGeometry(paint.Sides[slice], null, view!.Key(key, 0.05 + up * 0.075, CapHeight * up, 0.12));
         }
-        dc.DrawGeometry(paint.Top, new Pen(paint.Edge, 0.8), view.Key(key, 0.13, CapHeight, 0.13));
+        dc.DrawGeometry(paint.Top, new Pen(paint.Edge, 0.8), view!.Key(key, 0.13, CapHeight, 0.13));
         if (key.Legend.Length == 0) return;
 
         const double drawn = 100; // text has no size below one pixel: draw it large, then bring it down to the key
